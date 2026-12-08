@@ -149,7 +149,6 @@
 <header class="toolbar">
   <select id="formSelect" title="Form चुनें" style="max-width:260px;font-weight:700">
     <option value="caste">SC/ST Caste Certificate Form</option>
-    <option value="income-certificate">Income Certificate Form</option>
     <option value="caste-general">General Caste Certificate Form</option>
     <option value="obc">OBC Caste Certificate Form (Center)</option>
     <option value="bonafide">मूल निवास / Bonafide Form</option>
@@ -1056,7 +1055,7 @@ const INCOME_FORM_SCHEMA = [
 ];
 
 function getCurrentFormSchema(){
-  const schema = structuredClone(currentFormKey === 'income-certificate' ? INCOME_FORM_SCHEMA : (FORM_SCHEMAS[currentFormKey] || (currentFormKey === 'caste-general' ? FORM_SCHEMAS.caste : []) || []));
+  const schema = structuredClone((FORM_SCHEMAS[currentFormKey] || (currentFormKey === 'caste-general' ? FORM_SCHEMAS.caste : []) || []));
   const customFields = Array.isArray(config?.customDataFields) ? config.customDataFields : [];
   if(customFields.length){
     schema.push({
