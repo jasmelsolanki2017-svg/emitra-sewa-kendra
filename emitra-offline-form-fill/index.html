@@ -607,6 +607,7 @@ let configHistoryBusy = false;
 let lastPdfUrl = null;
 let pdfPageSizes = [];
 let activePreviewRenderId = 0;
+let formLoadRequestId = 0;
 let previewRenderInProgress = false;
 let authState = { auth: null, user: null, ready: false, isAdmin: false };
 const MOBILE_PREVIEW_QUERY = window.matchMedia('(max-width: 620px)');
@@ -1605,24 +1606,24 @@ async function loadBytes(url){
   return await r.arrayBuffer();
 }
 async function loadTemplateBytes(form, loadedConfig){
-  templateFallbackUsed = false;
+  let fallbackUsed = false;
   const configuredTemplatePath = loadedConfig?.template || defaultConfig?.template;
   const bundledTemplate = String(form?.pdf || '').trim();
   if(isLegacyLocalTemplatePath(configuredTemplatePath) && bundledTemplate){
-    templateFallbackUsed = true;
-    return await loadBytes(bundledTemplate);
+    fallbackUsed = true;
+    return { bytes: await loadBytes(bundledTemplate), fallbackUsed };
   }
   const configuredTemplate = resolveTemplateUrl(configuredTemplatePath);
   try{
-    return await loadBytes(configuredTemplate || form.pdf);
+    return { bytes: await loadBytes(configuredTemplate || form.pdf), fallbackUsed };
   }catch(error){
     // Templates uploaded to the old Render disk disappear on a restart. For
     // bundled forms, keep the editor usable with its version-controlled PDF.
     if(bundledTemplate && configuredTemplate && configuredTemplate !== bundledTemplate){
       try{
         const fallbackBytes = await loadBytes(bundledTemplate);
-        templateFallbackUsed = true;
-        return fallbackBytes;
+        fallbackUsed = true;
+        return { bytes: fallbackBytes, fallbackUsed };
       }catch(_fallbackError){}
     }
     throw error;
@@ -1698,18 +1699,27 @@ async function loadCombinedConfigs(){
 }
 
 async function loadSelectedForm(){
-  const form = getFormMeta(currentFormKey);
+  const requestId = ++formLoadRequestId;
+  const requestedFormKey = currentFormKey;
+  const form = getFormMeta(requestedFormKey);
   selectedFieldId = null;
   setStatus(form.title + ' loading...');
   const combined = await loadCombinedConfigs();
-  const loadedConfig = combined.forms[currentFormKey];
-  defaultConfig = sanitizeConfigFields(structuredClone(serverConfigs?.forms?.[currentFormKey] || loadedConfig));
-  if(!loadedConfig || !loadedConfig.fields) throw new Error(currentFormKey + ' config missing in forms-fields-config.json');
-  templateBytes = await loadTemplateBytes(form, loadedConfig);
+  if(requestId !== formLoadRequestId || requestedFormKey !== currentFormKey) return;
+  const loadedConfig = combined.forms[requestedFormKey];
+  if(!loadedConfig || !loadedConfig.fields) throw new Error(requestedFormKey + ' config missing in forms-fields-config.json');
+  const nextDefaultConfig = sanitizeConfigFields(structuredClone(serverConfigs?.forms?.[requestedFormKey] || loadedConfig));
+  const loadedTemplate = await loadTemplateBytes(form, loadedConfig);
+  if(requestId !== formLoadRequestId || requestedFormKey !== currentFormKey) return;
+  // Commit the selected form only after its own config and PDF are ready.
+  defaultConfig = nextDefaultConfig;
+  templateBytes = loadedTemplate.bytes;
+  templateFallbackUsed = loadedTemplate.fallbackUsed;
   config = sanitizeConfigFields(structuredClone(loadedConfig));
   clearConfigHistory();
   buildDataForm();
   await renderPreview();
+  if(requestId !== formLoadRequestId || requestedFormKey !== currentFormKey) return;
   fillSelectedControls();
   setStatus(form.title + (templateFallbackUsed ? ' ready — built-in PDF template used.' : ' ready'), templateFallbackUsed ? 'bad' : 'ok');
 }
@@ -2609,7 +2619,16 @@ async function saveConfigForEveryone(){
   }
 }
 
-$('formSelect').addEventListener('change', async e=>{ saveSharedFormData(); currentFormKey=e.target.value; await loadSelectedForm(); });
+$('formSelect').addEventListener('change', async e=>{
+  saveSharedFormData();
+  currentFormKey = e.target.value;
+  try{
+    await loadSelectedForm();
+  }catch(error){
+    console.error('Selected form load failed:', error);
+    setStatus('Form load nahi hua: ' + String(error?.message || error), 'bad');
+  }
+});
 $('previewBtn').addEventListener('click',()=>{ mobilePreviewRequested = true; renderPreview(); });
 $('downloadBtn').addEventListener('click', downloadPdf);
 $('printBtn').addEventListener('click', printPdf);
