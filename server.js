@@ -125,7 +125,6 @@ const CRAWLER_SOURCES_PATH = path.join(__dirname, "crawler-sources.json");
 const FORMS_FIELDS_CONFIG_PATH = path.join(__dirname, "emitra-offline-form-fill", "assets", "forms-fields-config.json");
 const FORMS_FIELDS_CONFIG_DB_PATH = "formsFieldsConfig";
 const FORMS_FIELDS_CONFIG_HISTORY_DB_PATH = "formsFieldsConfigHistory";
-const FORMS_TEMPLATE_UPLOAD_DIR = path.join(__dirname, "emitra-offline-form-fill", "assets", "uploaded-templates");
 const PDF_SIGNATURE_TEMP_DIR = path.join(__dirname, ".tmp", "pdf-signature-verification");
 const PDF_SIGNATURE_REPORT_DIR = path.join(PDF_SIGNATURE_TEMP_DIR, "reports");
 const DEFAULT_SUPABASE_URL = "https://wjzutgwmdrtlhmgebmua.supabase.co";
@@ -138,6 +137,10 @@ const hasExplicitSupabaseStorageConfig = Boolean(
 const PDF_VERIFICATION_BUCKET = String(process.env.SUPABASE_PDF_VERIFICATION_BUCKET || (hasExplicitSupabaseStorageConfig ? "pdf-verification" : "user-files")).trim();
 const SUPABASE_USER_FILES_BUCKET = String(process.env.SUPABASE_USER_FILES_BUCKET || "user-files").trim();
 const SUPABASE_RESULT_BUCKET = String(process.env.SUPABASE_RESULT_BUCKET || "result-pdfs").trim();
+// Form templates are referenced by the Firebase-backed form config, so they
+// must never live only on Render's ephemeral filesystem. Reuse the existing
+// public user-files bucket unless a dedicated public bucket is configured.
+const SUPABASE_FORM_TEMPLATE_BUCKET = String(process.env.SUPABASE_FORM_TEMPLATE_BUCKET || SUPABASE_USER_FILES_BUCKET).trim();
 const SUPABASE_URL = String(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim();
 const SUPABASE_SERVICE_ROLE_KEY = String(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || "").trim();
 const SUPABASE_PUBLISHABLE_KEY = String(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || DEFAULT_SUPABASE_PUBLISHABLE_KEY).trim();
@@ -2588,6 +2591,29 @@ function decodePdfBase64(value = "") {
     throw new Error("Valid PDF file required");
   }
   return buffer;
+}
+
+async function uploadFormTemplatePdf({ formKey, fileName, buffer }) {
+  const supabase = getSupabaseAdminClient();
+  const safeKey = String(formKey || "form").replace(/[^a-zA-Z0-9_-]/g, "-") || "form";
+  const storagePath = `form-templates/${safeKey}/${Date.now()}-${sanitizeUploadedPdfName(fileName)}.pdf`;
+  const { error } = await supabase.storage.from(SUPABASE_FORM_TEMPLATE_BUCKET).upload(storagePath, buffer, {
+    contentType: "application/pdf",
+    cacheControl: "31536000",
+    upsert: false
+  });
+  if (error) {
+    const uploadError = new Error(getStorageErrorMessage(error, SUPABASE_FORM_TEMPLATE_BUCKET));
+    uploadError.statusCode = error.statusCode || 502;
+    throw uploadError;
+  }
+  const { data } = supabase.storage.from(SUPABASE_FORM_TEMPLATE_BUCKET).getPublicUrl(storagePath);
+  if (!data?.publicUrl) {
+    const urlError = new Error("Form template ka public URL nahi mila. Supabase bucket public honi chahiye.");
+    urlError.statusCode = 502;
+    throw urlError;
+  }
+  return { storagePath, publicUrl: data.publicUrl };
 }
 
 fs.mkdirSync(PDF_SIGNATURE_TEMP_DIR, { recursive: true });
@@ -5893,7 +5919,7 @@ app.post("/admin/forms-config/save", async (req, res) => {
 
 app.post("/admin/forms-template/upload", async (req, res) => {
   try {
-    await requireAdmin(req);
+    const { db, decoded } = await requireAdmin(req);
     const requestedKey = String(req.body?.formKey || "").trim();
     const formTitle = String(req.body?.formTitle || "").trim();
     const formKey = String(req.body?.newFormKey || requestedKey).trim();
@@ -5904,13 +5930,20 @@ app.post("/admin/forms-template/upload", async (req, res) => {
     if (pdfBuffer.length > 15 * 1024 * 1024) {
       return res.status(400).json({ ok: false, error: "PDF 15MB se chhoti honi chahiye" });
     }
-    fs.mkdirSync(FORMS_TEMPLATE_UPLOAD_DIR, { recursive: true });
     const safeName = sanitizeUploadedPdfName(req.body?.fileName || `${formKey}-template.pdf`);
-    const fileName = `${formKey}-${Date.now()}-${safeName}.pdf`;
-    const filePath = path.join(FORMS_TEMPLATE_UPLOAD_DIR, fileName);
-    fs.writeFileSync(filePath, pdfBuffer);
-    const templatePath = `/emitra-offline-form-fill/assets/uploaded-templates/${fileName}`;
-    const current = readFormsFieldsConfigFile();
+    const uploadedTemplate = await uploadFormTemplatePdf({
+      formKey,
+      fileName: safeName,
+      buffer: pdfBuffer
+    });
+    const templatePath = uploadedTemplate.publicUrl;
+    // The Firebase config is the source of truth. Reading it first preserves
+    // all field mappings when an admin replaces an already-added PDF.
+    const fileConfig = readFormsFieldsConfigFile();
+    const configSnapshot = await db.ref(FORMS_FIELDS_CONFIG_DB_PATH).get();
+    const current = configSnapshot.exists() && configSnapshot.val()?.forms
+      ? configSnapshot.val()
+      : fileConfig;
     if (!current.forms || typeof current.forms !== "object") current.forms = {};
     if (!current.forms[formKey] || typeof current.forms[formKey] !== "object") current.forms[formKey] = { fields: [] };
     current.forms[formKey] = {
@@ -5918,11 +5951,23 @@ app.post("/admin/forms-template/upload", async (req, res) => {
       title: formTitle || current.forms[formKey].title || formKey,
       downloadName: current.forms[formKey].downloadName || `${formKey}-filled.pdf`,
       template: templatePath,
+      templateStorage: {
+        provider: "supabase",
+        bucket: SUPABASE_FORM_TEMPLATE_BUCKET,
+        path: uploadedTemplate.storagePath
+      },
       templateUpdatedAt: nowStamp()
     };
     current.updatedAt = nowStamp();
     validateFormsFieldsConfig(current);
-    writeFormsFieldsConfigFile(current);
+    await db.ref(FORMS_FIELDS_CONFIG_DB_PATH).set(current);
+    await db.ref(FORMS_FIELDS_CONFIG_HISTORY_DB_PATH).push({
+      savedAt: current.updatedAt,
+      savedBy: String(decoded?.email || "admin"),
+      action: "template-upload",
+      config: current
+    });
+    try { writeFormsFieldsConfigFile(current); } catch (_fileError) {}
     return res.json({ ok: true, template: templatePath, config: current });
   } catch (err) {
     return res.status(err.statusCode || 500).json({ ok: false, error: String(err.message || err) });

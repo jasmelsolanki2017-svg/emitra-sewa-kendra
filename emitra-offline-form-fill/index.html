@@ -201,6 +201,7 @@
         <button id="configHistoryBtn" class="secondary" type="button" title="Local config history dekhein">History</button>
         <button id="adminHistoryBtn" class="secondary adminOnly" type="button" title="Admin server config history dekhein">Admin History</button>
         <button id="addFormBtn" class="secondary adminOnly" title="Naya PDF form dropdown me add kare">Add PDF Form</button>
+        <button id="replacePdfBtn" class="warn adminOnly" title="Selected form ki PDF replace kare; existing field mappings rahengi">Replace Current PDF</button>
         <button id="deleteFormBtn" class="danger adminOnly" title="Current selected PDF form delete kare">Delete PDF Form</button>
         <button id="autoDetectBtn" class="secondary adminOnly" title="PDF preview se blank field boxes auto detect kare">Auto Detect Fields</button>
         <button id="addFieldBtn" class="secondary adminOnly" title="Current PDF par naya mapped field add kare">Add Field</button>
@@ -613,6 +614,7 @@ const DEFAULT_FILL_COLOR = '#38bdf8';
 const DELETE_FORM_CONFIRM_CODE = 'DELETE';
 const DATE_FIELD_IDS = new Set(['dob','date','groomDob','brideDob','marriageDate','applicationDate','previousUnmarriedDate']);
 let sharedFormData = {};
+let templateFallbackUsed = false;
 try { sharedFormData = JSON.parse(localStorage.getItem(DATA_LOCAL_KEY) || '{}') || {}; } catch(e) { sharedFormData = {}; }
 let derivedAutoValues = {};
 let clearedFieldIds = {};
@@ -1572,6 +1574,25 @@ function valueForField(field, data){
 }
 
 async function loadBytes(url){ const r=await fetch(url); if(!r.ok) throw new Error('Load failed: '+url); return await r.arrayBuffer(); }
+async function loadTemplateBytes(form, loadedConfig){
+  templateFallbackUsed = false;
+  const configuredTemplate = resolveTemplateUrl(loadedConfig?.template || defaultConfig?.template);
+  try{
+    return await loadBytes(configuredTemplate || form.pdf);
+  }catch(error){
+    const bundledTemplate = String(form?.pdf || '').trim();
+    // Templates uploaded to the old Render disk disappear on a restart. For
+    // bundled forms, keep the editor usable with its version-controlled PDF.
+    if(bundledTemplate && configuredTemplate && configuredTemplate !== bundledTemplate){
+      try{
+        const fallbackBytes = await loadBytes(bundledTemplate);
+        templateFallbackUsed = true;
+        return fallbackBytes;
+      }catch(_fallbackError){}
+    }
+    throw error;
+  }
+}
 function saveConfigBackup(combined){
   try{
     localStorage.setItem(CONFIG_LOCAL_BACKUP_KEY, JSON.stringify({
@@ -1642,13 +1663,13 @@ async function loadSelectedForm(){
   const loadedConfig = combined.forms[currentFormKey];
   defaultConfig = sanitizeConfigFields(structuredClone(serverConfigs?.forms?.[currentFormKey] || loadedConfig));
   if(!loadedConfig || !loadedConfig.fields) throw new Error(currentFormKey + ' config missing in forms-fields-config.json');
-  templateBytes = await loadBytes(resolveTemplateUrl(loadedConfig.template || defaultConfig.template) || form.pdf);
+  templateBytes = await loadTemplateBytes(form, loadedConfig);
   config = sanitizeConfigFields(structuredClone(loadedConfig));
   clearConfigHistory();
   buildDataForm();
   await renderPreview();
   fillSelectedControls();
-  setStatus(form.title + ' ready', 'ok');
+  setStatus(form.title + (templateFallbackUsed ? ' ready — built-in PDF template used.' : ' ready'), templateFallbackUsed ? 'bad' : 'ok');
 }
 
 async function init(){
@@ -2376,6 +2397,20 @@ async function addPdfForm(){
   fileInput.dataset.newFormKey = makeFormKeyFromTitle(title);
   fileInput.click();
 }
+async function replaceCurrentPdf(){
+  if(!authState.isAdmin){
+    setStatus('PDF replace karne ke liye admin login chahiye.', 'bad');
+    return;
+  }
+  if(!currentFormKey || !allConfigs?.forms?.[currentFormKey]){
+    setStatus('Pehle dropdown se form select karein.', 'bad');
+    return;
+  }
+  const fileInput = $('pdfFile');
+  fileInput.value = '';
+  fileInput.dataset.replaceCurrent = 'true';
+  fileInput.click();
+}
 async function deletePdfForm(){
   if(!authState.isAdmin){
     setStatus('PDF form sirf admin delete kar sakta hai.', 'bad');
@@ -2524,6 +2559,7 @@ $('restoreDefaultBtn').addEventListener('click',restoreDefaultConfig);
 $('configHistoryBtn').addEventListener('click',showLocalConfigHistory);
 $('adminHistoryBtn').addEventListener('click',showAdminConfigHistory);
 $('addFormBtn').addEventListener('click',addPdfForm);
+$('replacePdfBtn').addEventListener('click',replaceCurrentPdf);
 $('deleteFormBtn').addEventListener('click',deletePdfForm);
 $('autoDetectBtn').addEventListener('click',autoDetectFields);
 $('addFieldBtn').addEventListener('click',addMappedField);
@@ -2543,12 +2579,15 @@ $('pdfFile').addEventListener('change',async e=>{
   try{
     const newFormTitle = e.target.dataset.newFormTitle || '';
     const newFormKey = e.target.dataset.newFormKey || '';
+    const replaceCurrent = e.target.dataset.replaceCurrent === 'true';
     delete e.target.dataset.newFormTitle;
     delete e.target.dataset.newFormKey;
+    delete e.target.dataset.replaceCurrent;
     templateBytes=await f.arrayBuffer();
     await renderPreview();
     await uploadTemplatePdfForEveryone(f, { newFormKey, formTitle: newFormTitle });
-    if(newFormKey) await loadSelectedForm();
+    if(newFormKey || replaceCurrent) await loadSelectedForm();
+    if(replaceCurrent) setStatus('Selected form ki PDF replace ho gayi. Existing field mappings save hain.', 'ok');
   }catch(error){
     console.error(error);
     setStatus('PDF upload error: ' + error.message, 'bad');
