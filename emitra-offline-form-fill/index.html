@@ -148,6 +148,8 @@
 
 <header class="toolbar">
   <select id="formSelect" title="Form चुनें" style="max-width:260px;font-weight:700">
+    <option value="caste">SC/ST Caste Certificate Form</option>
+    <option value="income-certificate">Income Certificate Form</option>
     <option value="caste-general">General Caste Certificate Form</option>
     <option value="obc">OBC Caste Certificate Form (Center)</option>
     <option value="bonafide">मूल निवास / Bonafide Form</option>
@@ -259,8 +261,13 @@ if(offlineDriveMenuBtn){
     document.body.classList.remove('menu-open');
   });
 }
-const REMOVED_FORM_KEYS = new Set(['caste', 'income-certificate']);
 const FORMS = {
+  caste: {
+    title: 'SC/ST Caste Application Form (2019)',
+    pdf: 'assets/SC_ST-CASTE-APPLICATION-FORM-2019.pdf',
+    localKey: 'casteFormFieldConfig',
+    downloadName: 'rajasthan-caste-certificate-filled.pdf'
+  },
   obc: {
     title: 'OBC Caste Certificate Form (Center)',
     pdf: 'assets/OBC-Caste-Certificate-Form-For-Center.pdf',
@@ -280,7 +287,7 @@ const FORMS = {
     downloadName: 'rajasthan-marriage-certificate-form.pdf'
   }
 };
-let currentFormKey = 'caste-general';
+let currentFormKey = 'caste';
 function getFormMeta(formKey){
   const cfg = allConfigs?.forms?.[formKey] || {};
   const builtin = FORMS[formKey] || {};
@@ -1689,11 +1696,6 @@ async function loadCombinedConfigs(){
       }
     }
   }catch(_error){}
-  // Keep retired forms hidden even if an older Render API or local backup still contains them.
-  for(const formKey of REMOVED_FORM_KEYS){
-    delete allConfigs.forms[formKey];
-    if(serverConfigs?.forms) delete serverConfigs.forms[formKey];
-  }
   rebuildFormSelect();
   return allConfigs;
 }
