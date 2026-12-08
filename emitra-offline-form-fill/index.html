@@ -1574,7 +1574,25 @@ function valueForField(field, data){
   return data[field.source] ?? '';
 }
 
-async function loadBytes(url){ const r=await fetch(url); if(!r.ok) throw new Error('Load failed: '+url); return await r.arrayBuffer(); }
+async function fetchWithTimeout(url, options = {}, timeoutMs = 3500){
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+  try{
+    return await fetch(url, {...options, signal: controller.signal});
+  }catch(error){
+    if(error?.name === 'AbortError') throw new Error('Request timed out: ' + url);
+    throw error;
+  }finally{
+    window.clearTimeout(timeout);
+  }
+}
+async function loadBytes(url){
+  // Remote templates may be served from a cold Render instance. Do not leave
+  // the form loader stuck there; loadTemplateBytes() will use the bundled PDF.
+  const r=await fetchWithTimeout(url, {}, 5000);
+  if(!r.ok) throw new Error('Load failed: '+url);
+  return await r.arrayBuffer();
+}
 async function loadTemplateBytes(form, loadedConfig){
   templateFallbackUsed = false;
   const configuredTemplate = resolveTemplateUrl(loadedConfig?.template || defaultConfig?.template);
@@ -1620,19 +1638,25 @@ function preferNewerConfig(remoteConfig){
 
 async function loadCombinedConfigs(){
   if (allConfigs) return allConfigs;
-  let remoteConfig = null;
-  try{
-    const apiRes = await fetch(adminApiUrl('/api/forms-config') + '?t=' + Date.now(), {cache:'no-store'});
-    const apiData = await apiRes.json().catch(()=>({}));
-    if(apiRes.ok && apiData.ok !== false && apiData.config?.forms){
-      remoteConfig = apiData.config;
-    }
-  }catch(_error){}
-  if(!remoteConfig){
-    const res = await fetch(COMBINED_CONFIG_URL + '?t=' + Date.now(), {cache:'no-store'});
+  // Start both requests together. The bundled JSON is small and same-origin,
+  // so it gives a usable first form while a Render API is waking up. A warm
+  // API still wins when it responds quickly, retaining live admin changes.
+  const bundledConfigPromise = fetch(COMBINED_CONFIG_URL, {cache:'default'}).then(async res=>{
     if(!res.ok) throw new Error('Load failed: '+COMBINED_CONFIG_URL);
-    remoteConfig = await res.json();
-  }
+    return await res.json();
+  });
+  const apiConfigPromise = fetchWithTimeout(
+    adminApiUrl('/api/forms-config') + '?t=' + Date.now(),
+    {cache:'no-store'},
+    1800
+  ).then(async apiRes=>{
+    const apiData = await apiRes.json().catch(()=>({}));
+    return apiRes.ok && apiData.ok !== false && apiData.config?.forms ? apiData.config : null;
+  }).catch(()=>null);
+  const remoteConfig = await Promise.race([
+    apiConfigPromise.then(config=>config || bundledConfigPromise),
+    bundledConfigPromise
+  ]);
   serverConfigs = structuredClone(remoteConfig);
   allConfigs = preferNewerConfig(remoteConfig);
   if(!allConfigs.forms) throw new Error('Combined config me forms object missing hai');
@@ -1643,7 +1667,7 @@ async function loadCombinedConfigs(){
   }
   // Older server/local configs can predate forms added to the bundled file.
   try{
-    const bundledRes = await fetch(COMBINED_CONFIG_URL + '?t=' + Date.now(), {cache:'no-store'});
+    const bundledRes = await fetch(COMBINED_CONFIG_URL, {cache:'default'});
     if(bundledRes.ok){
       const bundled = await bundledRes.json();
       for(const [formKey, formConfig] of Object.entries(bundled.forms || {})){
