@@ -267,7 +267,7 @@ const FORMS = {
     downloadName: 'obc-caste-certificate-center-filled.pdf'
   },
   caste: {
-    title: 'Rajasthan Caste Certificate Form',
+    title: 'SC/ST Caste Application Form (2019)',
     pdf: 'assets/SC_ST-CASTE-APPLICATION-FORM-2019.pdf',
     localKey: 'casteFormFieldConfig',
     downloadName: 'rajasthan-caste-certificate-filled.pdf'
@@ -289,8 +289,12 @@ let currentFormKey = 'caste';
 function getFormMeta(formKey){
   const cfg = allConfigs?.forms?.[formKey] || {};
   const builtin = FORMS[formKey] || {};
+  const configuredTitle = String(cfg.title || '').trim();
+  // Older saved configs used the internal key (for example, "caste") as the
+  // title. Show the user-facing built-in title in that case.
+  const titleIsInternalKey = configuredTitle.toLowerCase() === String(formKey || '').toLowerCase();
   return {
-    title: cfg.title || builtin.title || formKey,
+    title: (!titleIsInternalKey && configuredTitle) || builtin.title || formKey,
     pdf: resolveTemplateUrl(cfg.template) || builtin.pdf || '',
     localKey: builtin.localKey || `${formKey}FormFieldConfig`,
     downloadName: cfg.downloadName || builtin.downloadName || `${formKey}-filled.pdf`
@@ -966,6 +970,13 @@ function resolveTemplateUrl(templatePath){
   if(value.startsWith('/')) return isStaticHosted() ? DEFAULT_ADMIN_SERVER_URL + value : value;
   return value;
 }
+function isLegacyLocalTemplatePath(templatePath){
+  // Templates previously uploaded to Render's local disk were saved in the
+  // config as this relative URL. Render's filesystem is ephemeral, so those
+  // files disappear after a restart and return 404. Built-in PDFs are shipped
+  // with the static site and are the reliable fallback for these forms.
+  return /^\/?emitra-offline-form-fill\/assets\/uploaded-templates\//i.test(String(templatePath || '').trim());
+}
 async function callAdminApi(path, body = {}){
   const user = authState.user;
   if(!user || !authState.isAdmin) throw new Error('Admin login required');
@@ -1595,11 +1606,16 @@ async function loadBytes(url){
 }
 async function loadTemplateBytes(form, loadedConfig){
   templateFallbackUsed = false;
-  const configuredTemplate = resolveTemplateUrl(loadedConfig?.template || defaultConfig?.template);
+  const configuredTemplatePath = loadedConfig?.template || defaultConfig?.template;
+  const bundledTemplate = String(form?.pdf || '').trim();
+  if(isLegacyLocalTemplatePath(configuredTemplatePath) && bundledTemplate){
+    templateFallbackUsed = true;
+    return await loadBytes(bundledTemplate);
+  }
+  const configuredTemplate = resolveTemplateUrl(configuredTemplatePath);
   try{
     return await loadBytes(configuredTemplate || form.pdf);
   }catch(error){
-    const bundledTemplate = String(form?.pdf || '').trim();
     // Templates uploaded to the old Render disk disappear on a restart. For
     // bundled forms, keep the editor usable with its version-controlled PDF.
     if(bundledTemplate && configuredTemplate && configuredTemplate !== bundledTemplate){
