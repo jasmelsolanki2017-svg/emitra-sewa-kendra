@@ -216,6 +216,7 @@ const replaceGithubFormTemplatePdf = async ({ formKey, pdfBuffer, fileConfig }) 
     throw error;
   }
   const configuredTemplate = String(fileConfig?.forms?.[formKey]?.template || "").trim();
+  if (!configuredTemplate) return null; // New forms have no existing bundled asset yet.
   const safeTemplate = configuredTemplate.replace(/^\/+/, "");
   if (!safeTemplate.startsWith("assets/") || safeTemplate.includes("..") || safeTemplate.includes("\\")) {
     const error = new Error("Is form ki GitHub PDF file path config mein nahi mili. GitHub PDF update nahi hui.");
