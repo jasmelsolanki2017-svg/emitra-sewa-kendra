@@ -82,6 +82,8 @@
     .overlayField.hiddenValue{opacity:.22}
     .editOn .overlayField{background:rgba(20,184,166,.08);border:1px solid rgba(20,184,166,.9);cursor:move}
     .editOn .overlayField.selected{outline:2px solid #2563eb;background:rgba(37,99,235,.12)!important}
+    .editOn .overlayField.familyMemberField{background:rgba(255,193,7,.24);border:2px dashed #e07800;color:#7c2d12;box-shadow:0 0 0 1px rgba(255,255,255,.85);cursor:move}
+    .editOn .overlayField.familyMemberField.selected{outline:3px solid #2563eb;background:rgba(37,99,235,.18)!important;border-style:solid}
     .pageWatermark{position:absolute;right:14px;bottom:10px;color:rgba(0,87,168,.78);font:700 10px/1.2 "Poppins",Arial,sans-serif;letter-spacing:.5px;pointer-events:none;user-select:none}
     .small{font-size:12px;color:var(--muted);line-height:1.45}.ok{color:#047857}.bad{color:#b91c1c}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
     .toggle{display:flex;align-items:center;gap:8px;font-weight:700}.toggle input{width:auto}
@@ -1916,7 +1918,7 @@ function addFieldsForPage(wrap, pageNo){
   const pageSize=pdfPageSizes[pageNo];
   for(const field of config.fields.filter(f=>f.page===pageNo)){
     const div=document.createElement('div');
-    div.className='overlayField '+(field.type==='check'?'check':'');
+    div.className='overlayField '+(field.type==='check'?'check ':'')+(String(field.source||'').startsWith('incomeFamily')?'familyMemberField':'');
     div.dataset.fieldId=field.id;
     positionDiv(div, field, canvas, pageSize);
     div.style.color = getFillColor();
