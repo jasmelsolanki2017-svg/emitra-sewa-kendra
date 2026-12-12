@@ -277,6 +277,7 @@ aside.card.side .toolsRow > button:disabled{opacity:.58!important;filter:saturat
       <div class="formActions">
         <button id="clearDataBtn" type="button" class="danger">Clear Data</button>
         <button id="sampleDataBtn" type="button" class="secondary">Sample Data</button>
+        <button id="incomeAutoTotalToggleBtn" type="button" class="secondary" style="display:none">Auto Total: ON</button>
       </div>
       <div id="dataForm"></div>
     </div>
@@ -751,6 +752,8 @@ const DATA_LOCAL_KEY = 'rajasthanFormsSharedUserData';
 const AUTO_HINDI_LOCAL_KEY = 'rajasthanFormsAutoHindiTyping';
 const TYPING_MODE_LOCAL_KEY = 'rajasthanFormsTypingMode';
 const FILL_COLOR_LOCAL_KEY = 'rajasthanFormsFillColor';
+const INCOME_AUTO_TOTAL_LOCAL_KEY = 'rajasthanFormsIncomeAutoTotal';
+let incomeAutoTotalEnabled = localStorage.getItem(INCOME_AUTO_TOTAL_LOCAL_KEY) !== '0';
 const DEFAULT_FILL_COLOR = '#38bdf8';
 const DELETE_FORM_CONFIRM_CODE = 'DELETE';
 const DATE_FIELD_IDS = new Set(['dob','date','groomDob','brideDob','marriageDate','applicationDate','previousUnmarriedDate']);
@@ -1287,6 +1290,14 @@ function applySelectedSource(sourceId){
 
 function buildDataForm(){
   const root=$('dataForm'); root.innerHTML='';
+  const autoTotalButton = $('incomeAutoTotalToggleBtn');
+  if(autoTotalButton){
+    autoTotalButton.style.display = currentFormKey === 'income-certificate' ? 'inline-flex' : 'none';
+    autoTotalButton.textContent = incomeAutoTotalEnabled ? 'Auto Total: ON' : 'Auto Total: OFF';
+    autoTotalButton.classList.toggle('danger', !incomeAutoTotalEnabled);
+    autoTotalButton.classList.toggle('secondary', incomeAutoTotalEnabled);
+    autoTotalButton.title = incomeAutoTotalEnabled ? 'Auto calculated family total PDF me bharega. Click karke band karein.' : 'Auto calculated family total band hai. Click karke chalu karein.';
+  }
   const formPanel = root.closest('.panel');
   if(formPanel){
     formPanel.scrollTop = 0;
@@ -1778,8 +1789,8 @@ function valueForField(field, data){
   const casteValue = getCasteFieldValue(field, data);
   if(casteValue !== undefined) return casteValue;
   if(field.type==='check') return data[field.source]===field.equals ? '✓' : '';
-  if(field.source === 'incomeFamilyAnnualIncomeTotal') return getIncomeFamilyAnnualIncomeTotal(data);
-  if(field.source === 'incomeFamilyAnnualIncomeTotalWords') { const total = getIncomeFamilyAnnualIncomeTotal(data); return total ? getIncomeNumberWordsHindi(Number(String(total).replace(/,/g,''))) : ''; }
+  if(field.source === 'incomeFamilyAnnualIncomeTotal') return incomeAutoTotalEnabled ? getIncomeFamilyAnnualIncomeTotal(data) : '';
+  if(field.source === 'incomeFamilyAnnualIncomeTotalWords') { if(!incomeAutoTotalEnabled) return ''; const total = getIncomeFamilyAnnualIncomeTotal(data); return total ? getIncomeNumberWordsHindi(Number(String(total).replace(/,/g,''))) : ''; }
   return data[field.source] ?? '';
 }
 
@@ -2942,6 +2953,17 @@ $('downloadBtn').addEventListener('click', downloadPdf);
 $('printBtn').addEventListener('click', printPdf);
 $('clearDataBtn').addEventListener('click',()=>resetFormData(false));
 $('sampleDataBtn').addEventListener('click',()=>resetFormData(true));
+$('incomeAutoTotalToggleBtn').addEventListener('click',()=>{
+  incomeAutoTotalEnabled = !incomeAutoTotalEnabled;
+  localStorage.setItem(INCOME_AUTO_TOTAL_LOCAL_KEY, incomeAutoTotalEnabled ? '1' : '0');
+  const button = $('incomeAutoTotalToggleBtn');
+  button.textContent = incomeAutoTotalEnabled ? 'Auto Total: ON' : 'Auto Total: OFF';
+  button.classList.toggle('danger', !incomeAutoTotalEnabled);
+  button.classList.toggle('secondary', incomeAutoTotalEnabled);
+  button.title = incomeAutoTotalEnabled ? 'Auto calculated family total PDF me bharega. Click karke band karein.' : 'Auto calculated family total band hai. Click karke chalu karein.';
+  refreshOverlayTexts();
+  setStatus(incomeAutoTotalEnabled ? 'Family auto total ON ho gaya.' : 'Family auto total OFF ho gaya. PDF me total wale boxes blank rahenge.', 'ok');
+});
 $('editMode').addEventListener('change',()=>{
   document.body.classList.toggle('editOn',$('editMode').checked);
   renderPreview();
