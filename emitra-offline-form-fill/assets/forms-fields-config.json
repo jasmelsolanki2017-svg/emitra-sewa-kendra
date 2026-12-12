@@ -8006,6 +8006,18 @@
           "wPct": 0.68,
           "hPct": 0.018,
           "fontSize": 10
+        },
+        {
+          "id": "ic_p1_incomeTinNumber",
+          "label": "TIN नंबर",
+          "source": "incomeTinNumber",
+          "page": 1,
+          "type": "text",
+          "xPct": 0.365,
+          "yPct": 0.565,
+          "wPct": 0.245,
+          "hPct": 0.018,
+          "fontSize": 9
         }
       ]
     }
