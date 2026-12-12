@@ -203,7 +203,6 @@
         <button id="adminHistoryBtn" class="secondary adminOnly" type="button" title="Admin server config history dekhein">Admin History</button>
         <button id="addFormBtn" class="secondary adminOnly" title="Naya PDF form dropdown me add kare">Add PDF Form</button>
         <button id="replaceCurrentPdfBtn" class="warn adminOnly" type="button" title="Current form ki PDF replace kare; purani PDF storage se delete hogi aur field mappings rahengi">Replace PDF</button>
-        <button id="deleteFormBtn" class="danger adminOnly" title="Current selected PDF form delete kare">Delete PDF Form</button>
         <button id="autoDetectBtn" class="secondary adminOnly" title="PDF preview se blank field boxes auto detect kare">Auto Detect Fields</button>
         <button id="addFieldBtn" class="secondary adminOnly" title="Current PDF par naya mapped field add kare">Add Field</button>
         <button id="addInputBtn" class="secondary adminOnly" title="User form me naya input add kare">Add Input</button>
@@ -2649,7 +2648,6 @@ $('adminHistoryBtn').addEventListener('click',showAdminConfigHistory);
 
 $('addFormBtn').addEventListener('click',addPdfForm);
 $('replaceCurrentPdfBtn').addEventListener('click',replaceCurrentPdf);
-$('deleteFormBtn').addEventListener('click',deletePdfForm);
 $('autoDetectBtn').addEventListener('click',autoDetectFields);
 $('addFieldBtn').addEventListener('click',addMappedField);
 $('addInputBtn').addEventListener('click',addCustomInput);
