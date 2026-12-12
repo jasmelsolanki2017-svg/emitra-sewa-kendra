@@ -209,6 +209,44 @@ const githubApi = async (pathName = "", options = {}) => {
   };
 };
 
+const replaceGithubFormTemplatePdf = async ({ formKey, pdfBuffer, fileConfig }) => {
+  if (!GITHUB_TOKEN) {
+    const error = new Error("GitHub PDF sync ke liye Render par GITHUB_TOKEN configure nahi hai.");
+    error.statusCode = 503;
+    throw error;
+  }
+  const configuredTemplate = String(fileConfig?.forms?.[formKey]?.template || "").trim();
+  const safeTemplate = configuredTemplate.replace(/^\/+/, "");
+  if (!safeTemplate.startsWith("assets/") || safeTemplate.includes("..") || safeTemplate.includes("\\")) {
+    const error = new Error("Is form ki GitHub PDF file path config mein nahi mili. GitHub PDF update nahi hui.");
+    error.statusCode = 409;
+    throw error;
+  }
+  const repositoryPath = `emitra-offline-form-fill/${safeTemplate}`;
+  const apiPath = `/repos/${GITHUB_REPOSITORY}/contents/${repositoryPath.split("/").map(encodeURIComponent).join("/")}`;
+  const existing = await githubApi(apiPath, { method: "GET" });
+  if (!existing.ok || !existing.data?.sha) {
+    const error = new Error(`GitHub par purani PDF read nahi ho saki (HTTP ${existing.status}).`);
+    error.statusCode = 502;
+    throw error;
+  }
+  const updated = await githubApi(apiPath, {
+    method: "PUT",
+    body: JSON.stringify({
+      message: `Replace ${formKey} PDF template`,
+      content: pdfBuffer.toString("base64"),
+      sha: existing.data.sha
+    })
+  });
+  if (!updated.ok || !updated.data?.content?.sha || !updated.data?.commit?.sha) {
+    const detail = updated.data?.message || `HTTP ${updated.status}`;
+    const error = new Error(`GitHub PDF replace fail hua: ${detail}`);
+    error.statusCode = 502;
+    throw error;
+  }
+  return { path: repositoryPath, commit: updated.data.commit.sha, blob: updated.data.content.sha };
+};
+
 const saveSeoPublishLog = async (db, payload = {}) => {
   if (!db) {
     return;
