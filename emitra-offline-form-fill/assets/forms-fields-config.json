@@ -8366,6 +8366,18 @@
           "wPct": 0.15,
           "hPct": 0.017,
           "fontSize": 10
+        },
+        {
+          "id": "ic_p2_incomeFamilyAnnualIncomeTotal",
+          "label": "कुल वार्षिक आय",
+          "source": "incomeFamilyAnnualIncomeTotal",
+          "page": 2,
+          "type": "text",
+          "xPct": 0.79,
+          "yPct": 0.47,
+          "wPct": 0.15,
+          "hPct": 0.017,
+          "fontSize": 10
         }
       ]
     }
