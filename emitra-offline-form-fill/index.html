@@ -108,6 +108,83 @@
     @media(max-width:1100px){.toolHeroInner{display:block}.toolStatus{display:inline-flex;margin-top:10px;min-width:0}.wrap{grid-template-columns:1fr;height:auto;overflow:visible}.card{overflow:visible;display:block}.card.form .panel,.card.side .panel{height:auto;overflow:visible}.previewShell{max-height:none;height:auto;min-height:0;overflow:auto}.card.side{order:2}.card.form{order:1}.card.preview{order:3}.pageWrap{transform-origin:top left}.previewShell{padding:6px}.card.preview{overflow:hidden}}
     @media(max-width:900px){.offline-drive-shell{display:block}.offline-drive-sidebar{position:fixed;inset:0 auto 0 0;width:min(284px,86vw);min-height:100vh;transform:translateX(-105%);transition:transform .25s ease}.offline-drive-page.menu-open .offline-drive-sidebar{transform:translateX(0)}.offline-drive-page.menu-open::after{content:"";position:fixed;inset:0;background:rgba(3,34,77,.42);z-index:70}.offline-floating-menu-btn{display:grid;place-items:center}.offline-storage-card{display:none}.toolHero{padding-left:76px}}
     @media(max-width:620px){nav{flex-direction:column;align-items:flex-start;padding:12px 4%}nav ul{justify-content:flex-start;gap:12px}.logo img{width:170px;max-width:74vw}.toolHero{padding:12px 4%}.toolHero h1{font-size:22px}.toolHero p{font-size:12px}.toolbar{padding:8px 4%;display:grid;grid-template-columns:1fr 1fr}.toolbar>*{width:100%;max-width:none!important}.toolbar select,.toolbar button{min-height:42px}.toolbar .toggle,.toolbar .colorControl{grid-column:1/-1;justify-content:space-between}.colorControl input[type="color"]{width:52px}.wrap{display:block;padding:10px 3%;overflow:visible}.card{margin-bottom:12px}.panel{padding:12px}.grid{grid-template-columns:1fr;padding:10px}.dateInputRow{grid-template-columns:minmax(0,1fr) 44px}.formActions{grid-template-columns:1fr 1fr}.previewShell{padding:8px;max-height:72vh;min-height:96px}.pageWrap{max-width:100%;overflow:hidden}.pageWrap canvas{width:100%!important;height:auto!important}.small.mobilePreviewHint{display:block}}
+  
+/* Position Editor: compact, aligned and colour-coded controls */
+.card.side .toolsRow{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:9px;
+  align-items:stretch;
+  margin:12px 0 10px;
+}
+.card.side .toolsRow button{
+  width:100%;
+  min-width:0;
+  min-height:42px;
+  padding:9px 10px;
+  border:1px solid transparent;
+  border-radius:9px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  text-align:center;
+  white-space:normal;
+  line-height:1.2;
+  font-size:12px;
+  font-weight:800;
+  box-shadow:0 3px 8px rgba(15,35,65,.10);
+  transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+}
+.card.side .toolsRow button:hover{
+  transform:translateY(-2px);
+  filter:saturate(1.12) brightness(1.03);
+  box-shadow:0 6px 13px rgba(15,35,65,.16);
+}
+.card.side .toolsRow button:active{transform:translateY(0)}
+.card.side .toolsRow #saveLocalBtn{background:linear-gradient(135deg,#0f9f6e,#087f5b);color:#fff}
+.card.side .toolsRow #undoConfigBtn{background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff}
+.card.side .toolsRow #redoConfigBtn{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff}
+.card.side .toolsRow #restoreDefaultBtn{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff}
+.card.side .toolsRow #configHistoryBtn{background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff}
+.card.side .toolsRow #adminHistoryBtn{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff}
+.card.side .toolsRow #addFormBtn{background:linear-gradient(135deg,#14b8a6,#0f766e);color:#fff}
+.card.side .toolsRow #replaceCurrentPdfBtn{background:linear-gradient(135deg,#f97316,#ea580c);color:#fff}
+.card.side .toolsRow #autoDetectBtn{background:linear-gradient(135deg,#06b6d4,#0e7490);color:#fff}
+.card.side .toolsRow #addFieldBtn{background:linear-gradient(135deg,#22c55e,#15803d);color:#fff}
+.card.side .toolsRow #addInputBtn{background:linear-gradient(135deg,#84cc16,#4d7c0f);color:#fff}
+.card.side .toolsRow #deleteInputBtn{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff}
+.card.side .toolsRow #deleteFieldBtn{background:linear-gradient(135deg,#e11d48,#9f1239);color:#fff}
+.card.side .toolsRow #downloadConfigBtn{background:linear-gradient(135deg,#a855f7,#7e22ce);color:#fff}
+.card.side .toolsRow #resetConfigBtn{background:linear-gradient(135deg,#64748b,#334155);color:#fff}
+.card.side .toolsRow button:disabled{opacity:.48;filter:grayscale(.35);box-shadow:none}
+.card.side .fileRow{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:8px;
+  padding:10px;
+  border:1px dashed #a5b4fc;
+  border-radius:10px;
+  background:linear-gradient(135deg,#eff6ff,#f5f3ff);
+}
+.card.side .fileRow input[type=file]{
+  width:100%;
+  max-width:100%;
+  padding:8px;
+  background:#fff;
+  border:1px solid #c7d2fe;
+  border-radius:8px;
+  font-size:11px;
+}
+@media(max-width:560px){
+  .card.side .toolsRow{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .card.side .toolsRow button{min-height:40px;padding:8px 6px;font-size:11px}
+}
+@media(min-width:1101px){
+  body.adminEditorEnabled .card.side .toolsRow{gap:8px}
+  body.adminEditorEnabled .card.side .toolsRow button{min-height:40px;padding:8px 7px;font-size:11px}
+}
+
   </style>
 <link rel="stylesheet" href="/site-theme.css">
 </head>
