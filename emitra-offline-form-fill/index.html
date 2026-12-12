@@ -1766,7 +1766,8 @@ function valueForField(field, data){
   const casteValue = getCasteFieldValue(field, data);
   if(casteValue !== undefined) return casteValue;
   if(field.type==='check') return data[field.source]===field.equals ? '✓' : '';
-  if(field.source === 'incomeFamilyAnnualIncomeTotal') return getIncomeFamilyAnnualIncomeTotal(data);\n  if(field.source === 'incomeFamilyAnnualIncomeTotalWords') { const total = getIncomeFamilyAnnualIncomeTotal(data); return total ? getIncomeNumberWordsHindi(Number(String(total).replace(/,/g,''))) : ''; }
+  if(field.source === 'incomeFamilyAnnualIncomeTotal') return getIncomeFamilyAnnualIncomeTotal(data);
+  if(field.source === 'incomeFamilyAnnualIncomeTotalWords') { const total = getIncomeFamilyAnnualIncomeTotal(data); return total ? getIncomeNumberWordsHindi(Number(String(total).replace(/,/g,''))) : ''; }
   return data[field.source] ?? '';
 }
 
