@@ -5982,6 +5982,9 @@ app.post("/admin/forms-template/upload", async (req, res) => {
     const current = configSnapshot.exists() && configSnapshot.val()?.forms
       ? configSnapshot.val()
       : fileConfig;
+    // Update the bundled GitHub Pages PDF before marking the replacement successful.
+    // The local bundled config supplies the stable assets/<file>.pdf path.
+    const githubPdf = await replaceGithubFormTemplatePdf({ formKey, pdfBuffer, fileConfig });
     if (!current.forms || typeof current.forms !== "object") current.forms = {};
     if (!current.forms[formKey] || typeof current.forms[formKey] !== "object") current.forms[formKey] = { fields: [] };
     const previousTemplateStoragePath = String(current.forms[formKey]?.templateStorage?.path || "").trim();
@@ -6018,7 +6021,7 @@ app.post("/admin/forms-template/upload", async (req, res) => {
       config: current
     });
     try { writeFormsFieldsConfigFile(current); } catch (_fileError) {}
-    return res.json({ ok: true, template: templatePath, config: current });
+    return res.json({ ok: true, template: templatePath, githubPdf, config: current });
   } catch (err) {
     return res.status(err.statusCode || 500).json({ ok: false, error: String(err.message || err) });
   }
