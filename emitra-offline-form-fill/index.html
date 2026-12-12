@@ -2467,7 +2467,7 @@ async function uploadTemplatePdfForEveryone(file, options = {}){
     fields: structuredClone(config.fields || defaultConfig.fields || []),
     customDataFields: structuredClone(config.customDataFields || defaultConfig.customDataFields || [])
   });
-  setStatus('Template PDF upload ho gayi. Fields map karke Update Config dabayein.', 'ok');
+  setStatus('PDF replace ho gayi: Supabase aur GitHub dono update ho gaye. Field mappings surakshit hain.', 'ok');
 }
 async function addPdfForm(){
   if(!authState.isAdmin){
