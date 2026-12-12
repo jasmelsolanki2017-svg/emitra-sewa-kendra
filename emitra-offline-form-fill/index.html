@@ -1741,13 +1741,32 @@ function getIncomeFamilyAnnualIncomeTotal(data){
   return total ? Math.round(total).toLocaleString('en-IN') : '';
 }
 
+function getIncomeNumberWordsHindi(value){
+  const n = Math.round(Number(value) || 0);
+  if(n <= 0) return n === 0 ? 'शून्य रुपये मात्र' : '';
+  const ones = ['','एक','दो','तीन','चार','पाँच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस'];
+  const tens = ['','','बीस','तीस','चालीस','पचास','साठ','सत्तर','अस्सी','नब्बे'];
+  const underHundred = x => x < 20 ? ones[x] : (tens[Math.floor(x/10)] + (x%10 ? ' ' + ones[x%10] : ''));
+  const twoDigits = x => x < 100 ? underHundred(x) : ones[Math.floor(x/100)] + ' सौ' + (x%100 ? ' ' + underHundred(x%100) : '');
+  let num = n, parts = [];
+  const crore = Math.floor(num/10000000); num %= 10000000;
+  const lakh = Math.floor(num/100000); num %= 100000;
+  const thousand = Math.floor(num/1000); num %= 1000;
+  const hundred = num;
+  if(crore) parts.push(twoDigits(crore) + ' करोड़');
+  if(lakh) parts.push(twoDigits(lakh) + ' लाख');
+  if(thousand) parts.push(twoDigits(thousand) + ' हजार');
+  if(hundred) parts.push(twoDigits(hundred));
+  return parts.join(' ') + ' रुपये मात्र';
+}
+
 function valueForField(field, data){
   data = prepareConditionalData(data);
   if(!shouldFillField(field, data)) return '';
   const casteValue = getCasteFieldValue(field, data);
   if(casteValue !== undefined) return casteValue;
   if(field.type==='check') return data[field.source]===field.equals ? '✓' : '';
-  if(field.source === 'incomeFamilyAnnualIncomeTotal') return getIncomeFamilyAnnualIncomeTotal(data);
+  if(field.source === 'incomeFamilyAnnualIncomeTotal') return getIncomeFamilyAnnualIncomeTotal(data);\n  if(field.source === 'incomeFamilyAnnualIncomeTotalWords') { const total = getIncomeFamilyAnnualIncomeTotal(data); return total ? getIncomeNumberWordsHindi(Number(String(total).replace(/,/g,''))) : ''; }
   return data[field.source] ?? '';
 }
 
