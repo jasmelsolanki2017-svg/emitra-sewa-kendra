@@ -185,7 +185,26 @@
   body.adminEditorEnabled .card.side .toolsRow button{min-height:40px;padding:8px 7px;font-size:11px}
 }
 
-  </style>
+  
+/* Force Position Editor button colours above generic .secondary/.danger theme rules */
+aside.card.side .toolsRow > button#saveLocalBtn{background:#0f9f6e!important;background-image:linear-gradient(135deg,#0f9f6e,#087f5b)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#undoConfigBtn{background:#2563eb!important;background-image:linear-gradient(135deg,#3b82f6,#2563eb)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#redoConfigBtn{background:#4f46e5!important;background-image:linear-gradient(135deg,#6366f1,#4f46e5)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#restoreDefaultBtn{background:#d97706!important;background-image:linear-gradient(135deg,#f59e0b,#d97706)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#configHistoryBtn{background:#0284c7!important;background-image:linear-gradient(135deg,#0ea5e9,#0284c7)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#adminHistoryBtn{background:#6d28d9!important;background-image:linear-gradient(135deg,#8b5cf6,#6d28d9)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#addFormBtn{background:#0f766e!important;background-image:linear-gradient(135deg,#14b8a6,#0f766e)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#replaceCurrentPdfBtn{background:#ea580c!important;background-image:linear-gradient(135deg,#f97316,#ea580c)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#autoDetectBtn{background:#0e7490!important;background-image:linear-gradient(135deg,#06b6d4,#0e7490)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#addFieldBtn{background:#15803d!important;background-image:linear-gradient(135deg,#22c55e,#15803d)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#addInputBtn{background:#4d7c0f!important;background-image:linear-gradient(135deg,#84cc16,#4d7c0f)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#deleteInputBtn{background:#b91c1c!important;background-image:linear-gradient(135deg,#ef4444,#b91c1c)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#deleteFieldBtn{background:#9f1239!important;background-image:linear-gradient(135deg,#e11d48,#9f1239)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#downloadConfigBtn{background:#7e22ce!important;background-image:linear-gradient(135deg,#a855f7,#7e22ce)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button#resetConfigBtn{background:#334155!important;background-image:linear-gradient(135deg,#64748b,#334155)!important;color:#fff!important;border:0!important}
+aside.card.side .toolsRow > button:disabled{opacity:.58!important;filter:saturate(.8)!important}
+
+</style>
 <link rel="stylesheet" href="/site-theme.css">
 </head>
 <body class="offline-drive-page">
