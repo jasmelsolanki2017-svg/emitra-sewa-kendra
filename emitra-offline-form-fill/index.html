@@ -1813,6 +1813,25 @@ async function loadCombinedConfigs(){
         if(!allConfigs.forms[formKey]) allConfigs.forms[formKey] = structuredClone(formConfig);
         if(!serverConfigs.forms[formKey]) serverConfigs.forms[formKey] = structuredClone(formConfig);
       }
+
+      // Income certificate: keep older server/browser backups usable, but
+      // restore any missing family-member mappings from the bundled config.
+      // Existing IDs (including user-adjusted x/y positions) are never overwritten.
+      const incomeKey = 'income-certificate';
+      const bundledIncome = bundled.forms?.[incomeKey];
+      if(bundledIncome && Array.isArray(bundledIncome.fields)){
+        for(const targetConfig of [allConfigs.forms?.[incomeKey], serverConfigs.forms?.[incomeKey]]){
+          if(!targetConfig || !Array.isArray(targetConfig.fields)) continue;
+          const existingIds = new Set(targetConfig.fields.map(field=>String(field.id)));
+          const missingFamilyFields = bundledIncome.fields.filter(field =>
+            /^incomeFamily[1-6](Name|Age|Relation|Occupation|AnnualIncome)$/.test(String(field.source || '')) &&
+            !existingIds.has(String(field.id))
+          );
+          if(missingFamilyFields.length){
+            targetConfig.fields.push(...structuredClone(missingFamilyFields));
+          }
+        }
+      }
     }
   }catch(_error){}
   rebuildFormSelect();
