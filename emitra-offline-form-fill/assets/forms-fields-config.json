@@ -7576,6 +7576,18 @@
           "fontSize": 10
         },
         {
+          "id": "ic_p2_incomeState",
+          "label": "राज्य",
+          "source": "incomeState",
+          "page": 2,
+          "type": "text",
+          "xPct": 0.86,
+          "yPct": 0.225,
+          "wPct": 0.1,
+          "hPct": 0.018,
+          "fontSize": 10
+        },
+        {
           "id": "ic_p2_incomeFamily1Name_44",
           "label": "शपथ पत्र परिवार 1 Name",
           "source": "incomeFamily1Name",
