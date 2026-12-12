@@ -432,7 +432,22 @@ const CASTE_PATWARI_FIELD_IDS = new Set([
   'patwariDateYear'
 ]);
 function sanitizeConfigFields(cfg){
-  if(cfg && Array.isArray(cfg.fields)) cfg.fields = cfg.fields.filter(f => !DISABLED_FIELD_IDS.has(f.id) && !/^incomeLand[123](Village|Tehsil|Khasra|Area|Type|AnnualIncome)$/.test(String(f.source || '')));
+  if(cfg && Array.isArray(cfg.fields)){
+    const seenFamilyPageSources = new Set();
+    cfg.fields = cfg.fields.filter(field => {
+      if(DISABLED_FIELD_IDS.has(field.id)) return false;
+      const source = String(field.source || '');
+      if(/^incomeLand[123](Village|Tehsil|Khasra|Area|Type|AnnualIncome)$/.test(source)) return false;
+      // A family value may appear once on page 1 and once on page 2,
+      // but never twice on the same PDF page. Keep the first saved position.
+      if(/^incomeFamily[1-6](Name|Age|Relation|Occupation|AnnualIncome)$/.test(source)){
+        const key = String(Number(field.page) || field.page) + ':' + source;
+        if(seenFamilyPageSources.has(key)) return false;
+        seenFamilyPageSources.add(key);
+      }
+      return true;
+    });
+  }
   if(cfg && Array.isArray(cfg.fields)){
     const maxPage = cfg.fields.reduce((page, field)=>Math.max(page, Number(field.page) || 1), 1);
     const configuredPageCount = Number(cfg.pageCount);
