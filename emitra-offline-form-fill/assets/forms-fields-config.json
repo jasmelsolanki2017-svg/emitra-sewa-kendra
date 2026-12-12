@@ -8414,6 +8414,18 @@
           "wPct": 0.15,
           "hPct": 0.018,
           "fontSize": 10
+        },
+        {
+          "id": "ic_p4_incomeFamilyAnnualIncomeTotal2",
+          "label": "परिवार की कुल वार्षिक आय (2)",
+          "source": "incomeFamilyAnnualIncomeTotal",
+          "page": 4,
+          "type": "text",
+          "xPct": 0.79,
+          "yPct": 0.72,
+          "wPct": 0.15,
+          "hPct": 0.018,
+          "fontSize": 10
         }
       ]
     }
