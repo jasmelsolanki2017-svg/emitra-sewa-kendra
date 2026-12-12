@@ -7884,8 +7884,8 @@
           "xPct": 0.29,
           "yPct": 0.274,
           "wPct": 0.36,
-          "hPct": 0.018,
-          "fontSize": 10
+          "hPct": 0.03,
+          "fontSize": 15
         },
         {
           "id": "ic_p4_incomeFatherName_70",
@@ -7896,8 +7896,8 @@
           "xPct": 0.7,
           "yPct": 0.274,
           "wPct": 0.27,
-          "hPct": 0.018,
-          "fontSize": 10
+          "hPct": 0.03,
+          "fontSize": 15
         },
         {
           "id": "ic_p4_incomeCurrentAddress_71",
@@ -7908,8 +7908,8 @@
           "xPct": 0.29,
           "yPct": 0.30100000000000005,
           "wPct": 0.68,
-          "hPct": 0.018,
-          "fontSize": 10
+          "hPct": 0.03,
+          "fontSize": 15
         },
         {
           "id": "ic_p4_incomeWitness2Name_72",
@@ -7980,8 +7980,8 @@
           "xPct": 0.29,
           "yPct": 0.64,
           "wPct": 0.36,
-          "hPct": 0.018,
-          "fontSize": 10
+          "hPct": 0.03,
+          "fontSize": 15
         },
         {
           "id": "ic_p4_incomeFatherName_78",
@@ -7992,8 +7992,8 @@
           "xPct": 0.7,
           "yPct": 0.64,
           "wPct": 0.27,
-          "hPct": 0.018,
-          "fontSize": 10
+          "hPct": 0.03,
+          "fontSize": 15
         },
         {
           "id": "ic_p4_incomeCurrentAddress_79",
@@ -8004,8 +8004,8 @@
           "xPct": 0.29,
           "yPct": 0.667,
           "wPct": 0.68,
-          "hPct": 0.018,
-          "fontSize": 10
+          "hPct": 0.03,
+          "fontSize": 15
         },
         {
           "id": "ic_p1_incomeTinNumber",
