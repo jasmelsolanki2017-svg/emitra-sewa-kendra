@@ -449,6 +449,23 @@ function sanitizeConfigFields(cfg){
     });
   }
   if(cfg && Array.isArray(cfg.fields)){
+    // Keep all six family-member rows at the same font size as the original
+    // first three rows, using the matching field type and PDF page as reference.
+    const familyFontSizes = new Map();
+    for(const field of cfg.fields){
+      const match = String(field.source || '').match(/^incomeFamily([1-3])(Name|Age|Relation|Occupation|AnnualIncome)$/);
+      if(!match) continue;
+      const key = String(Number(field.page) || field.page) + ':' + match[2];
+      if(!familyFontSizes.has(key) && Number(field.fontSize) > 0) familyFontSizes.set(key, Number(field.fontSize));
+    }
+    for(const field of cfg.fields){
+      const match = String(field.source || '').match(/^incomeFamily[4-6](Name|Age|Relation|Occupation|AnnualIncome)$/);
+      if(!match) continue;
+      const key = String(Number(field.page) || field.page) + ':' + match[1];
+      if(familyFontSizes.has(key)) field.fontSize = familyFontSizes.get(key);
+    }
+  }
+  if(cfg && Array.isArray(cfg.fields)){
     const maxPage = cfg.fields.reduce((page, field)=>Math.max(page, Number(field.page) || 1), 1);
     const configuredPageCount = Number(cfg.pageCount);
     cfg.pageCount = Number.isFinite(configuredPageCount) && configuredPageCount >= maxPage ? configuredPageCount : maxPage;
