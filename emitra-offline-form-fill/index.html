@@ -1729,7 +1729,1242 @@ function prepareConditionalData(data){
   return prepared;
 }
 
+function getIncomeFamilyAnnualIncomeTotal(data){
+  const hindiDigits = {'०':'0','१':'1','२':'2','३':'3','४':'4','५':'5','६':'6','७':'7','८':'8','९':'9'};
+  let total = 0;
+  for(let i=1;i<=6;i++){
+    const raw = String(data['incomeFamily'+i+'AnnualIncome'] ?? '').replace(/[०-९]/g, digit => hindiDigits[digit]).replace(/[^0-9.\-]/g, '');
+    const amount = Number(raw);
+    if(Number.isFinite(amount)) total += amount;
+  }
+  return total ? Math.round(total).toLocaleString('en-IN') : '';
+}
+
 function valueForField(field, data){
+  data = prepareConditionalData(data);
+  if(!shouldFillField(field, data)) return '';
+  const casteValue = getCasteFieldValue(field, data);
+  if(casteValue !== undefined) return casteValue;
+  if(field.type==='check') return data[field.source]===field.equals ? '✓' : '';
+  if(field.source === 'incomeFamilyAnnualIncomeTotal') return getIncomeFamilyAnnualIncomeTotal(data);
+  return data[field.source] ?? '';
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 3500){
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+  try{
+    return await fetch(url, {...options, signal: controller.signal});
+  }catch(error){
+    if(error?.name === 'AbortError') throw new Error('Request timed out: ' + url);
+    throw error;
+  }finally{
+    window.clearTimeout(timeout);
+  }
+}
+async function loadBytes(url){
+  // Remote templates may be served from a cold Render instance. Do not leave
+  // the form loader stuck there; loadTemplateBytes() will use the bundled PDF.
+  const r=await fetchWithTimeout(url, {}, 5000);
+  if(!r.ok) throw new Error('Load failed: '+url);
+  return await r.arrayBuffer();
+}
+async function loadTemplateBytes(form, loadedConfig){
+  let fallbackUsed = false;
+  const configuredTemplatePath = loadedConfig?.template || defaultConfig?.template;
+  const bundledTemplate = String(form?.pdf || '').trim();
+  if(isLegacyLocalTemplatePath(configuredTemplatePath) && bundledTemplate){
+    fallbackUsed = true;
+    return { bytes: await loadBytes(bundledTemplate), fallbackUsed };
+  }
+  const configuredTemplate = resolveTemplateUrl(configuredTemplatePath);
+  try{
+    return { bytes: await loadBytes(configuredTemplate || form.pdf), fallbackUsed };
+  }catch(error){
+    // Templates uploaded to the old Render disk disappear on a restart. For
+    // bundled forms, keep the editor usable with its version-controlled PDF.
+    if(bundledTemplate && configuredTemplate && configuredTemplate !== bundledTemplate){
+      try{
+        const fallbackBytes = await loadBytes(bundledTemplate);
+        fallbackUsed = true;
+        return { bytes: fallbackBytes, fallbackUsed };
+      }catch(_fallbackError){}
+    }
+    throw error;
+  }
+}
+function saveConfigBackup(combined){
+  try{
+    localStorage.setItem(CONFIG_LOCAL_BACKUP_KEY, JSON.stringify({
+      savedAt: Date.now(),
+      config: combined
+    }));
+  }catch(_error){}
+}
+function loadConfigBackup(){
+  try{
+    const backup = JSON.parse(localStorage.getItem(CONFIG_LOCAL_BACKUP_KEY) || '{}');
+    return backup?.config?.forms ? backup : null;
+  }catch(_error){
+    return null;
+  }
+}
+function preferNewerConfig(remoteConfig){
+  const backup = loadConfigBackup();
+  if(!backup?.config?.forms) return remoteConfig;
+  const remoteSavedAt = Number(remoteConfig?.savedAt || remoteConfig?.updatedAt || 0);
+  const localSavedAt = Number(backup.savedAt || 0);
+  return localSavedAt >= remoteSavedAt ? backup.config : remoteConfig;
+}
+
+async function loadCombinedConfigs(){
+  if (allConfigs) return allConfigs;
+  // Start both requests together, but allow the API its full timeout window.
+  // The old 650ms race frequently discarded the latest uploaded PDF config
+  // while Render was still responding, causing the bundled older PDF to load.
+  const bundledConfigPromise = fetch(COMBINED_CONFIG_URL, {cache:'default'}).then(async res=>{
+    if(!res.ok) throw new Error('Load failed: '+COMBINED_CONFIG_URL);
+    return await res.json();
+  });
+  const apiConfigPromise = fetchWithTimeout(
+    adminApiUrl('/api/forms-config') + '?t=' + Date.now(),
+    {cache:'no-store'},
+    8000
+  ).then(async apiRes=>{
+    const apiData = await apiRes.json().catch(()=>({}));
+    return apiRes.ok && apiData.ok !== false && apiData.config?.forms ? apiData.config : null;
+  }).catch(()=>null);
+  const remoteConfig = (await apiConfigPromise) || await bundledConfigPromise;
+  serverConfigs = structuredClone(remoteConfig);
+  allConfigs = preferNewerConfig(remoteConfig);
+  if(!allConfigs.forms) throw new Error('Combined config me forms object missing hai');
+  // A browser-local mapping backup may be newer than the server config by
+  // timestamp, but it must never make an older PDF template replace the
+  // latest shared template uploaded by an admin. Keep local field mappings
+  // while taking the PDF URL/storage metadata from the server's latest upload.
+  for(const [formKey, serverForm] of Object.entries(serverConfigs.forms || {})){
+    if(!serverForm?.template || !serverForm?.templateUpdatedAt) continue;
+    const localForm = allConfigs.forms[formKey] || {};
+    allConfigs.forms[formKey] = {
+      ...localForm,
+      template: serverForm.template,
+      templateStorage: serverForm.templateStorage || localForm.templateStorage,
+      templateUpdatedAt: serverForm.templateUpdatedAt
+    };
+  }
+  // A local backup may predate a newly added server form. Keep local edits,
+  // but always merge newly available form keys into the local config.
+  for(const [formKey, formConfig] of Object.entries(serverConfigs.forms || {})){
+    if(!allConfigs.forms[formKey]) allConfigs.forms[formKey] = structuredClone(formConfig);
+  }
+  // Older server/local configs can predate forms added to the bundled file.
+  try{
+    const bundledRes = await fetch(COMBINED_CONFIG_URL, {cache:'default'});
+    if(bundledRes.ok){
+      const bundled = await bundledRes.json();
+      for(const [formKey, formConfig] of Object.entries(bundled.forms || {})){
+        if(!allConfigs.forms[formKey]) allConfigs.forms[formKey] = structuredClone(formConfig);
+        if(!serverConfigs.forms[formKey]) serverConfigs.forms[formKey] = structuredClone(formConfig);
+      }
+
+      // Income certificate: keep older server/browser backups usable, but
+      // restore any missing family-member mappings from the bundled config.
+      // Existing IDs (including user-adjusted x/y positions) are never overwritten.
+      const incomeKey = 'income-certificate';
+      const bundledIncome = bundled.forms?.[incomeKey];
+      if(bundledIncome && Array.isArray(bundledIncome.fields)){
+        for(const targetConfig of [allConfigs.forms?.[incomeKey], serverConfigs.forms?.[incomeKey]]){
+          if(!targetConfig || !Array.isArray(targetConfig.fields)) continue;
+          const existingIds = new Set(targetConfig.fields.map(field=>String(field.id)));
+          const missingFamilyFields = bundledIncome.fields.filter(field =>
+            /^incomeFamily[1-6](Name|Age|Relation|Occupation|AnnualIncome)$/.test(String(field.source || '')) &&
+            !existingIds.has(String(field.id))
+          );
+          if(missingFamilyFields.length){
+            targetConfig.fields.push(...structuredClone(missingFamilyFields));
+          }
+        }
+      }
+
+      // Restore the automatically calculated total of all six family members' annual incomes.
+      if(bundledIncome && Array.isArray(bundledIncome.fields)){
+        const bundledTotalField = bundledIncome.fields.find(field =>
+          Number(field.page) === 2 && String(field.source || '') === 'incomeFamilyAnnualIncomeTotal'
+        );
+        if(bundledTotalField){
+          for(const targetConfig of [allConfigs.forms?.[incomeKey], serverConfigs.forms?.[incomeKey]]){
+            if(!targetConfig || !Array.isArray(targetConfig.fields)) continue;
+            const hasTotalField = targetConfig.fields.some(field =>
+              Number(field.page) === 2 && String(field.source || '') === 'incomeFamilyAnnualIncomeTotal'
+            );
+            if(!hasTotalField) targetConfig.fields.push(structuredClone(bundledTotalField));
+          }
+        }
+      }
+
+      // Restore the Page 2 Rajasthan state overlay in older server/browser configs.
+      // Keep any existing manually positioned state mapping unchanged.
+      if(bundledIncome && Array.isArray(bundledIncome.fields)){
+        const bundledStateField = bundledIncome.fields.find(field =>
+          Number(field.page) === 2 && String(field.source || '') === 'incomeState'
+        );
+        if(bundledStateField){
+          for(const targetConfig of [allConfigs.forms?.[incomeKey], serverConfigs.forms?.[incomeKey]]){
+            if(!targetConfig || !Array.isArray(targetConfig.fields)) continue;
+            const hasStateField = targetConfig.fields.some(field =>
+              Number(field.page) === 2 && String(field.source || '') === 'incomeState'
+            );
+            if(!hasStateField) targetConfig.fields.push(structuredClone(bundledStateField));
+          }
+        }
+      }
+
+      // Restore the page-4 applicant details in older server/browser configs.
+      // Preserve all existing IDs and their manually adjusted PDF positions.
+      if(bundledIncome && Array.isArray(bundledIncome.fields)){
+        const page4ApplicantFields = bundledIncome.fields.filter(field =>
+          Number(field.page) === 4 &&
+          ['incomeApplicantName','incomeFatherName','incomeCurrentAddress'].includes(String(field.source || '')) &&
+          /^ic_p4_/.test(String(field.id || ''))
+        );
+        for(const targetConfig of [allConfigs.forms?.[incomeKey], serverConfigs.forms?.[incomeKey]]){
+          if(!targetConfig || !Array.isArray(targetConfig.fields)) continue;
+          const existingIds = new Set(targetConfig.fields.map(field=>String(field.id)));
+          const missingApplicantFields = page4ApplicantFields.filter(field => !existingIds.has(String(field.id)));
+          if(missingApplicantFields.length){
+            targetConfig.fields.push(...structuredClone(missingApplicantFields));
+          }
+        }
+      }
+    }
+  }catch(_error){}
+  rebuildFormSelect();
+  return allConfigs;
+}
+
+async function loadSelectedForm(){
+  const requestId = ++formLoadRequestId;
+  const requestedFormKey = currentFormKey;
+  const form = getFormMeta(requestedFormKey);
+  selectedFieldId = null;
+  setStatus(form.title + ' loading...');
+  const combined = await loadCombinedConfigs();
+  if(requestId !== formLoadRequestId || requestedFormKey !== currentFormKey) return;
+  const loadedConfig = combined.forms[requestedFormKey];
+  if(!loadedConfig || !loadedConfig.fields) throw new Error(requestedFormKey + ' config missing in forms-fields-config.json');
+  const nextDefaultConfig = sanitizeConfigFields(structuredClone(serverConfigs?.forms?.[requestedFormKey] || loadedConfig));
+  const loadedTemplate = await loadTemplateBytes(form, loadedConfig);
+  if(requestId !== formLoadRequestId || requestedFormKey !== currentFormKey) return;
+  // Commit the selected form only after its own config and PDF are ready.
+  defaultConfig = nextDefaultConfig;
+  templateBytes = loadedTemplate.bytes;
+  templateFallbackUsed = loadedTemplate.fallbackUsed;
+  config = sanitizeConfigFields(structuredClone(loadedConfig));
+  clearConfigHistory();
+  buildDataForm();
+  await renderPreview();
+  if(requestId !== formLoadRequestId || requestedFormKey !== currentFormKey) return;
+  fillSelectedControls();
+  setStatus(form.title + (templateFallbackUsed ? ' ready — built-in PDF template used.' : ' ready'), templateFallbackUsed ? 'bad' : 'ok');
+}
+
+async function init(){
+  try{
+    currentFormKey = $('formSelect').value || 'caste';
+    await loadSelectedForm();
+  }catch(e){
+    console.error('Offline form initialization failed:', e);
+    const detail = String(e?.message || e || 'Unknown error');
+    setStatus('Form load nahi hua: ' + detail, 'bad');
+    const shell = $('previewShell');
+    if(shell){
+      shell.replaceChildren();
+      const message = document.createElement('div');
+      message.className = 'panel small bad';
+      message.textContent = 'Form/PDF load nahi hua. Error detail: ' + detail + '. Page refresh karein; agar problem rahe to admin ko ye error detail bhejein.';
+      shell.appendChild(message);
+    }
+  }
+}
+
+async function renderPreview(){
+  if(!templateBytes || !config) return;
+  const renderId = ++activePreviewRenderId;
+  if(shouldLazyMobilePreview()){
+    setPreviewBusy(false);
+    renderMobilePreviewPlaceholder();
+    return;
+  }
+  const shell=$('previewShell');
+  setPreviewBusy(true);
+  shell.innerHTML='<div class="panel small">PDF preview load ho raha hai...</div>';
+  shell.scrollTop = 0;
+  shell.scrollLeft = 0;
+  await nextFrame();
+  try{
+    if(renderId !== activePreviewRenderId) return;
+    const pdf = await pdfjsLib.getDocument({data: templateBytes.slice(0)}).promise;
+    if(renderId !== activePreviewRenderId) return;
+    shell.innerHTML='';
+    pdfPageSizes=[];
+    for(let p=1; p<=pdf.numPages; p++){
+      if(renderId !== activePreviewRenderId) return;
+      const page = await pdf.getPage(p);
+      const viewport1 = page.getViewport({scale:1});
+      pdfPageSizes[p] = {w: viewport1.width, h: viewport1.height};
+      const scale = getPreviewScale(shell, viewport1);
+      const viewport = page.getViewport({scale});
+      const wrap=document.createElement('div'); wrap.className='pageWrap'; wrap.dataset.page=p;
+      const canvas=document.createElement('canvas'); canvas.width=viewport.width; canvas.height=viewport.height;
+      wrap.appendChild(canvas); shell.appendChild(wrap);
+      await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+      if(renderId !== activePreviewRenderId) return;
+      addFieldsForPage(wrap, p);
+      addWatermarkForPage(wrap);
+      await nextFrame();
+    }
+    document.body.classList.toggle('editOn', $('editMode').checked);
+  }catch(error){
+    if(renderId === activePreviewRenderId){
+      console.error(error);
+      shell.innerHTML='<div class="panel small bad">PDF preview load nahi hua. Page refresh karke dobara try karein.</div>';
+      setStatus('Preview error: ' + error.message, 'bad');
+    }
+  }finally{
+    if(renderId === activePreviewRenderId) setPreviewBusy(false);
+  }
+}
+
+function addFieldsForPage(wrap, pageNo){
+  const data=collectData();
+  const canvas=wrap.querySelector('canvas');
+  const pageSize=pdfPageSizes[pageNo];
+  for(const field of config.fields.filter(f=>f.page===pageNo)){
+    const div=document.createElement('div');
+    div.className='overlayField '+(field.type==='check'?'check ':'')+(String(field.source||'').startsWith('incomeFamily')?'familyMemberField':'');
+    div.dataset.fieldId=field.id;
+    positionDiv(div, field, canvas, pageSize);
+    div.style.color = getFillColor();
+    const val=valueForField(field,data);
+    if(field.type==='text') div.textContent=val;
+    if(field.type==='text') applyOverlayFit(div, field, canvas, pageSize, val);
+    if(!val) div.classList.add('hiddenValue');
+    div.title=field.label+' ('+field.id+')';
+    div.addEventListener('pointerdown', startDrag);
+    div.addEventListener('click', e=>{e.stopPropagation(); selectField(field.id);});
+    wrap.appendChild(div);
+  }
+}
+function addWatermarkForPage(wrap){
+  const mark = document.createElement('div');
+  mark.className = 'pageWatermark';
+  mark.textContent = WATERMARK_TEXT;
+  wrap.appendChild(mark);
+}
+function getFieldMaxFontSize(field){
+  const size = Number(field?.fontSize);
+  return Number.isFinite(size) && size > 0 ? size : 11;
+}
+function getFittedFontSize(text, maxSize, boxWidth, measureWidth){
+  const value = String(text || '');
+  const max = getFieldMaxFontSize({fontSize:maxSize});
+  if(!value || !Number.isFinite(boxWidth) || boxWidth <= 0) return max;
+  const availableWidth = Math.max(1, boxWidth - 4);
+  let size = max;
+  while(size > MIN_FIT_FONT_SIZE && measureWidth(value, size) > availableWidth){
+    size = Math.max(MIN_FIT_FONT_SIZE, size - 0.25);
+  }
+  return size;
+}
+function trimTextToWidth(text, size, boxWidth, measureWidth){
+  let value = String(text || '');
+  const availableWidth = Math.max(1, boxWidth - 4);
+  if(!value || measureWidth(value, size) <= availableWidth) return value;
+  while(value.length > 0 && measureWidth(value, size) > availableWidth){
+    value = value.slice(0, -1);
+  }
+  return value;
+}
+function applyOverlayFit(div, field, canvas, pageSize, value){
+  if(!div || !field || !canvas || !pageSize) return;
+  const maxPreviewSize = getFieldMaxFontSize(field) * canvas.width / pageSize.w;
+  const minPreviewSize = MIN_FIT_FONT_SIZE * canvas.width / pageSize.w;
+  const boxWidth = field.wPct * canvas.width;
+  const ctx = canvas.getContext('2d');
+  const family = '"Noto Sans Devanagari","Mangal",Arial,sans-serif';
+  const fittedSize = getFittedFontSize(value, maxPreviewSize, boxWidth, (text, size) => {
+    ctx.font = `${size}px ${family}`;
+    return ctx.measureText(String(text || '')).width;
+  });
+  div.style.fontSize = Math.max(minPreviewSize, fittedSize) + 'px';
+}
+function positionDiv(div, field, canvas, pageSize){
+  div.style.left=(field.xPct*canvas.width)+'px'; div.style.top=(field.yPct*canvas.height)+'px';
+  div.style.width=(field.wPct*canvas.width)+'px'; div.style.height=(field.hPct*canvas.height)+'px';
+  applyOverlayFit(div, field, canvas, pageSize, div.textContent || '');
+}
+function refreshOverlayTexts(){
+  const data=collectData({normalizeDates:false});
+  document.querySelectorAll('.overlayField').forEach(div=>{
+    const field=config.fields.find(f=>f.id===div.dataset.fieldId); if(!field) return;
+    div.style.color = getFillColor();
+    const val=valueForField(field,data);
+    if(field.type==='text') div.textContent=val;
+    const canvas=div.parentElement?.querySelector('canvas');
+    if(field.type==='text' && canvas) applyOverlayFit(div, field, canvas, pdfPageSizes[field.page], val);
+    div.classList.toggle('hiddenValue', !val);
+  });
+}
+
+let drag=null;
+function startDrag(e){
+  if(!$('editMode').checked) return;
+  const div=e.currentTarget; const field=config.fields.find(f=>f.id===div.dataset.fieldId); if(!field) return;
+  rememberConfigChange();
+  selectField(field.id);
+  const wrap=div.parentElement; const canvas=wrap.querySelector('canvas');
+  drag={field, div, canvas, startX:e.clientX, startY:e.clientY, xPct:field.xPct, yPct:field.yPct};
+  div.setPointerCapture(e.pointerId); e.preventDefault();
+}
+document.addEventListener('pointermove', e=>{
+  if(!drag) return;
+  const dx=(e.clientX-drag.startX)/drag.canvas.width; const dy=(e.clientY-drag.startY)/drag.canvas.height;
+  drag.field.xPct=Math.max(0, Math.min(.98, drag.xPct+dx)); drag.field.yPct=Math.max(0, Math.min(.98, drag.yPct+dy));
+  positionDiv(drag.div, drag.field, drag.canvas, pdfPageSizes[drag.field.page]);
+  fillSelectedControls();
+});
+document.addEventListener('pointerup', ()=>{drag=null;});
+
+document.addEventListener('keydown', e=>{
+  if(!$('editMode').checked || !selectedFieldId) return;
+  const field=config.fields.find(f=>f.id===selectedFieldId); if(!field) return;
+  const div=document.querySelector(`[data-field-id="${CSS.escape(field.id)}"]`); if(!div) return;
+  const canvas=div.parentElement.querySelector('canvas'); const step=e.shiftKey?10:1;
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) e.preventDefault(); else return;
+  rememberConfigChange();
+  if(e.key==='ArrowLeft') field.xPct -= step/canvas.width;
+  if(e.key==='ArrowRight') field.xPct += step/canvas.width;
+  if(e.key==='ArrowUp') field.yPct -= step/canvas.height;
+  if(e.key==='ArrowDown') field.yPct += step/canvas.height;
+  field.xPct=Math.max(0,Math.min(.98,field.xPct)); field.yPct=Math.max(0,Math.min(.98,field.yPct));
+  positionDiv(div,field,canvas,pdfPageSizes[field.page]); fillSelectedControls();
+});
+
+function selectField(id){
+  selectedFieldId=id;
+  document.querySelectorAll('.overlayField').forEach(x=>x.classList.toggle('selected', x.dataset.fieldId===id));
+  fillSelectedControls();
+}
+function fillSelectedControls(){
+  const f=config?.fields?.find(x=>x.id===selectedFieldId);
+  if($('printYOffset')) $('printYOffset').value=Number(config?.printYOffset || 0);
+  if(!f){ $('selectedInfo').textContent='Koi field selected nahi hai.'; renderSourceLinkTools(); return; }
+  $('selectedInfo').innerHTML=`<b>${f.label}</b><br><span class="mono">${f.id}</span>`;
+  $('selX').value=(f.xPct*100).toFixed(3); $('selY').value=(f.yPct*100).toFixed(3);
+  $('selW').value=(f.wPct*100).toFixed(3); $('selH').value=(f.hPct*100).toFixed(3);
+  $('selFont').value=f.fontSize; $('selPage').value=f.page; $('selLabel').value=f.label; $('selSource').value=f.source;
+  renderSourceLinkTools();
+}
+['selX','selY','selW','selH','selFont','selPage','selLabel','selSource'].forEach(id=>{
+  $(id).addEventListener('input',()=>{
+    const f=config.fields.find(x=>x.id===selectedFieldId); if(!f) return;
+    rememberConfigChange();
+    f.xPct=parseFloat($('selX').value)/100 || f.xPct; f.yPct=parseFloat($('selY').value)/100 || f.yPct;
+    f.wPct=parseFloat($('selW').value)/100 || f.wPct; f.hPct=parseFloat($('selH').value)/100 || f.hPct;
+    f.fontSize=parseFloat($('selFont').value)||f.fontSize; f.page=parseInt($('selPage').value)||f.page; f.label=$('selLabel').value; f.source=$('selSource').value;
+    const div=document.querySelector(`[data-field-id="${CSS.escape(f.id)}"]`);
+    if(div){ const canvas=div.parentElement.querySelector('canvas'); positionDiv(div,f,canvas,pdfPageSizes[f.page]); refreshOverlayTexts(); }
+    if(id === 'selSource') renderSourceLinkTools();
+  });
+});
+$('selSourceSelect').addEventListener('change', e=>applySelectedSource(e.target.value));
+$('printYOffset').addEventListener('input', e=>{
+  rememberConfigChange();
+  config.printYOffset = Number(e.target.value) || 0;
+  renderPreview();
+});
+
+async function makePdf(){
+  if(!templateBytes || !config) throw new Error('Template/config missing');
+  if(typeof regeneratorRuntime === 'undefined') throw new Error('regeneratorRuntime load nahi hua. Internet/CDN check karo aur page hard refresh karo.');
+  const { PDFDocument, StandardFonts, rgb } = PDFLib;
+  const pdfDoc = await PDFDocument.load(templateBytes.slice(0));
+  pdfDoc.registerFontkit(fontkit);
+  let font;
+  try{ const fontBytes=await loadBytes(FONT_URL); font=await pdfDoc.embedFont(fontBytes, {subset:true}); }
+  catch(e){ alert('Hindi font load nahi hua. Internet/CDN check karo.'); throw e; }
+  const latinFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const getRunFont = (value) => (/^[\x20-\x7E]+$/.test(value) ? latinFont : font);
+  const splitTextRuns = (value) => {
+    const chars = Array.from(String(value || ''));
+    const runs = [];
+    let currentText = '';
+    let currentFont = null;
+    for(const ch of chars){
+      const nextFont = getRunFont(ch);
+      if(currentFont && nextFont !== currentFont){
+        runs.push({ text:currentText, font:currentFont });
+        currentText = '';
+      }
+      currentFont = nextFont;
+      currentText += ch;
+    }
+    if(currentText) runs.push({ text:currentText, font:currentFont || font });
+    return runs;
+  };
+  const widthOfMixedText = (value, size) => splitTextRuns(value).reduce((total, run) => total + run.font.widthOfTextAtSize(run.text, size), 0);
+  const drawMixedText = (page, value, options) => {
+    let cursorX = options.x;
+    for(const run of splitTextRuns(value)){
+      page.drawText(run.text, { ...options, x:cursorX, font:run.font });
+      cursorX += run.font.widthOfTextAtSize(run.text, options.size);
+    }
+  };
+  // pdf-lib's drawText() expects the y coordinate to be the font baseline.
+  // Derive that baseline from the actual embedded font metrics instead of a
+  // fixed offset; the latter makes Devanagari and Latin text print at
+  // slightly different vertical positions.
+  const getCenteredBaseline = (boxBottom, boxHeight, size, textFont) => {
+    const fontHeight = typeof textFont.heightAtSize === 'function'
+      ? textFont.heightAtSize(size, { descender:true })
+      : size;
+    const descender = typeof textFont.descentAtSize === 'function'
+      ? textFont.descentAtSize(size)
+      : -size * 0.25;
+    return boxBottom + (boxHeight - fontHeight) / 2 - descender;
+  };
+  if(!config.fields || config.fields.length===0) {
+    return await pdfDoc.save();
+  }
+  const pages=pdfDoc.getPages(); const data=collectData();
+  const conditionalData = prepareConditionalData(data);
+  const fillRgb = getFillRgb();
+  const fillColor = rgb(fillRgb.r, fillRgb.g, fillRgb.b);
+  for(const field of config.fields){
+    if(!shouldFillField(field, conditionalData)) continue;
+    const page=pages[field.page-1]; if(!page) continue;
+    const {width,height}=page.getSize();
+    const x=field.xPct*width; const top=field.yPct*height; const w=field.wPct*width; const h=field.hPct*height;
+    if(![x, top, w, h].every(Number.isFinite)) continue;
+    if(field.type==='check'){
+      if(data[field.source]!==field.equals) continue;
+      const cx=x+w*.18, cy=height-top-h*.55;
+      page.drawLine({start:{x:cx, y:cy}, end:{x:cx+w*.18, y:cy-h*.18}, thickness:1.5, color:fillColor});
+      page.drawLine({start:{x:cx+w*.18, y:cy-h*.18}, end:{x:cx+w*.62, y:cy+h*.25}, thickness:1.5, color:fillColor});
+      continue;
+    }
+    let text=valueForField(field,data); if(!text) continue;
+    const size=getFittedFontSize(text, getFieldMaxFontSize(field), w, widthOfMixedText);
+    text = trimTextToWidth(text, size, w, widthOfMixedText);
+    const textWidth = widthOfMixedText(text, size);
+    const centerX = x + w / 2 - textWidth / 2;
+    const drawX = Math.max(x + 1, Math.min(x + Math.max(1, w - textWidth - 1), centerX));
+    const boxBottom = height - top - h;
+    const baselineFont = /[^\x20-\x7E]/.test(text) ? font : latinFont;
+    const y = getCenteredBaseline(boxBottom, h, size, baselineFont) + (Number(config.printYOffset) || 0);
+    drawMixedText(page, text, {x:drawX,y, size, color:fillColor});
+  }
+  for(const page of pages){
+    const {width} = page.getSize();
+    const size = 9;
+    const textWidth = latinFont.widthOfTextAtSize(WATERMARK_TEXT, size);
+    page.drawText(WATERMARK_TEXT, {
+      x:Math.max(12, width - textWidth - 14),
+      y:10,
+      size,
+      font:latinFont,
+      color:rgb(0, 0.34, 0.66)
+    });
+  }
+  return await pdfDoc.save();
+}
+async function downloadPdf(){
+  setStatus('PDF ban raha hai...');
+  try{
+    const bytes=await makePdf();
+    const blob=new Blob([bytes],{type:'application/pdf'}); const url=URL.createObjectURL(blob); lastPdfUrl=url;
+    const a=document.createElement('a'); a.href=url; a.download=getFormMeta(currentFormKey).downloadName; a.click();
+    setStatus('PDF downloaded', 'ok');
+  }catch(e){ console.error(e); setStatus('PDF error: '+e.message, 'bad'); }
+}
+async function printPdf(){
+  try{
+    const bytes=await makePdf(); const blob=new Blob([bytes],{type:'application/pdf'}); const url=URL.createObjectURL(blob); lastPdfUrl=url;
+    const iframe=document.createElement('iframe'); iframe.style.position='fixed'; iframe.style.right='0'; iframe.style.bottom='0'; iframe.style.width='1px'; iframe.style.height='1px'; iframe.src=url;
+    document.body.appendChild(iframe); iframe.onload=()=>{ setTimeout(()=>iframe.contentWindow.print(), 500); };
+  }catch(e){ alert('Print PDF error: '+e.message); }
+}
+function getCombinedConfigForDownload(){
+  const combined = structuredClone(allConfigs || {version:'1.0', forms:{}});
+  combined.updatedAt = Date.now();
+  combined.savedAt = combined.updatedAt;
+  if(!combined.forms) combined.forms = {};
+  combined.forms[currentFormKey] = sanitizeConfigFields(structuredClone(config));
+  for(const form of Object.values(combined.forms)){
+    sanitizeConfigFields(form);
+    if(!form || !Array.isArray(form.customDataFields)) continue;
+    form.customDataFields = form.customDataFields.map(field => ({...field, defaultValue: ''}));
+  }
+  return combined;
+}
+function downloadConfig(){
+  const combined = getCombinedConfigForDownload();
+  const blob=new Blob([JSON.stringify(combined,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download='forms-fields-config.json'; a.click();
+}
+function getSelectedOrFirstVisiblePage(){
+  const selected = config?.fields?.find(f => f.id === selectedFieldId);
+  if(selected?.page) return selected.page;
+  const visiblePage = document.querySelector('.pageWrap')?.dataset?.page;
+  return parseInt(visiblePage, 10) || 1;
+}
+function makeUniqueFieldId(base = 'customField'){
+  const existing = new Set((config?.fields || []).map(f => String(f.id || '')));
+  const prefix = String(base || 'customField').replace(/[^a-zA-Z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'customField';
+  let id = prefix;
+  let i = 1;
+  while(existing.has(id)){
+    i += 1;
+    id = `${prefix}_${i}`;
+  }
+  return id;
+}
+function makeUniqueInputId(base = 'customInput'){
+  const schemaIds = new Set();
+  for(const group of getCurrentFormSchema()) for(const [id] of group.fields) schemaIds.add(String(id || ''));
+  const prefix = String(base || 'customInput').replace(/[^a-zA-Z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'customInput';
+  let id = prefix;
+  let i = 1;
+  while(schemaIds.has(id)){
+    i += 1;
+    id = `${prefix}_${i}`;
+  }
+  return id;
+}
+async function addMappedField(){
+  if(!config?.fields) return;
+  rememberConfigChange();
+  const page = getSelectedOrFirstVisiblePage();
+  const selectedSource = $('selSourceSelect')?.value || $('selSource')?.value || 'applicantName';
+  const selectedOption = getFormSourceOptions().find(item => item.id === selectedSource);
+  const newField = {
+    id: makeUniqueFieldId(`custom_${currentFormKey}`),
+    label: selectedOption?.label || 'New Field',
+    source: selectedSource,
+    page,
+    type: 'text',
+    xPct: 0.15,
+    yPct: 0.15,
+    wPct: 0.24,
+    hPct: 0.02,
+    fontSize: 11
+  };
+  config.fields.push(newField);
+  selectedFieldId = newField.id;
+  await renderPreview();
+  selectField(newField.id);
+  setStatus('New field add ho gaya. Source field id aur position adjust karke Update Config dabayein.', 'ok');
+}
+function detectFieldBoxesFromCanvas(canvas){
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const { width, height } = canvas;
+  const image = ctx.getImageData(0, 0, width, height).data;
+  const visited = new Uint8Array(width * height);
+  const boxes = [];
+  const isFieldPixel = (idx) => {
+    const r = image[idx], g = image[idx + 1], b = image[idx + 2], a = image[idx + 3];
+    return a > 80 && r > 150 && g > 80 && g < 220 && b > 80 && b < 220 && r > g + 18 && r > b + 18;
+  };
+  for(let y = 0; y < height; y += 2){
+    for(let x = 0; x < width; x += 2){
+      const start = y * width + x;
+      if(visited[start] || !isFieldPixel(start * 4)) continue;
+      let minX = x, maxX = x, minY = y, maxY = y, count = 0;
+      const stack = [[x, y]];
+      visited[start] = 1;
+      while(stack.length){
+        const [cx, cy] = stack.pop();
+        count += 1;
+        if(cx < minX) minX = cx; if(cx > maxX) maxX = cx;
+        if(cy < minY) minY = cy; if(cy > maxY) maxY = cy;
+        const neighbors = [[cx + 2, cy], [cx - 2, cy], [cx, cy + 2], [cx, cy - 2]];
+        for(const [nx, ny] of neighbors){
+          if(nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+          const n = ny * width + nx;
+          if(visited[n] || !isFieldPixel(n * 4)) continue;
+          visited[n] = 1;
+          stack.push([nx, ny]);
+        }
+      }
+      const boxW = maxX - minX + 2;
+      const boxH = maxY - minY + 2;
+      if(count < 8 || boxW < 18 || boxH < 8 || boxW > width * 0.85 || boxH > height * 0.16) continue;
+      boxes.push({ x: minX, y: minY, w: boxW, h: boxH });
+    }
+  }
+  return boxes
+    .sort((a, b) => (a.y - b.y) || (a.x - b.x))
+    .filter((box, index, all) => !all.slice(0, index).some(prev =>
+      Math.abs(prev.x - box.x) < 8 && Math.abs(prev.y - box.y) < 8 &&
+      Math.abs(prev.w - box.w) < 12 && Math.abs(prev.h - box.h) < 10
+    ));
+}
+function normalizeDetectedLabel(text){
+  return String(text || '')
+    .replace(/[।:：_\-.=]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+}
+function sourceIdFromLabel(label, fallback){
+  const words = String(label || '').toLowerCase().match(/[a-z0-9]+/g) || [];
+  if(words.length){
+    return makeUniqueInputId(words.join('_').slice(0, 36));
+  }
+  return makeUniqueInputId(fallback);
+}
+async function getTextItemsForPreviewPage(pageNo, canvas){
+  try{
+    const pdf = await pdfjsLib.getDocument({data: templateBytes.slice(0)}).promise;
+    const page = await pdf.getPage(pageNo);
+    const viewport1 = page.getViewport({scale:1});
+    const scale = canvas.width / viewport1.width;
+    const viewport = page.getViewport({scale});
+    const textContent = await page.getTextContent();
+    return textContent.items.map(item => {
+      const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
+      return {
+        text: normalizeDetectedLabel(item.str),
+        x: tx[4],
+        y: tx[5],
+        w: Math.max(8, (item.width || 0) * scale),
+        h: Math.max(8, Math.abs(tx[3] || 10))
+      };
+    }).filter(item => item.text);
+  }catch(error){
+    console.warn('PDF text read failed', error);
+    return [];
+  }
+}
+function guessLabelForBox(box, textItems){
+  const candidates = textItems
+    .map(item => {
+      const itemCenterY = item.y - item.h / 2;
+      const boxCenterY = box.y + box.h / 2;
+      const sameLine = Math.abs(itemCenterY - boxCenterY) < Math.max(18, box.h * 1.5);
+      const leftOfBox = item.x + item.w <= box.x + 8;
+      const aboveBox = item.y <= box.y + 8 && item.y >= box.y - 55;
+      let score = Infinity;
+      if(sameLine && leftOfBox) score = (box.x - (item.x + item.w)) + Math.abs(itemCenterY - boxCenterY) * 2;
+      else if(aboveBox) score = Math.abs(item.x - box.x) + (box.y - item.y) * 3;
+      return { ...item, score };
+    })
+    .filter(item => Number.isFinite(item.score))
+    .sort((a, b) => a.score - b.score);
+  const best = candidates[0];
+  if(!best) return '';
+  return best.text.replace(/^\(?[कखगघङचछजझञटठडढणतथदधनपफबभमयरलवशषसहa-z0-9ivx]+\)?\s*/i, '').trim() || best.text;
+}
+async function autoDetectFields(){
+  if(!config?.fields){
+    setStatus('Auto detect ke liye pehle PDF load karein.', 'bad');
+    return;
+  }
+  const pageWraps = Array.from(document.querySelectorAll('.pageWrap'));
+  if(!pageWraps.length){
+    setStatus('Pehle Preview Refresh dabayein, phir Auto Detect Fields use karein.', 'bad');
+    return;
+  }
+  rememberConfigChange();
+  const existingKeys = new Set((config.fields || []).map(f => `${f.page}:${f.xPct.toFixed(3)}:${f.yPct.toFixed(3)}:${f.wPct.toFixed(3)}:${f.hPct.toFixed(3)}`));
+  let added = 0;
+  if(!Array.isArray(config.customDataFields)) config.customDataFields = [];
+  const existingInputIds = new Set();
+  for(const group of getCurrentFormSchema()) for(const [id] of group.fields) existingInputIds.add(String(id || ''));
+  for(const wrap of pageWraps){
+    const canvas = wrap.querySelector('canvas');
+    const page = parseInt(wrap.dataset.page, 10) || 1;
+    if(!canvas) continue;
+    const boxes = detectFieldBoxesFromCanvas(canvas);
+    const textItems = await getTextItemsForPreviewPage(page, canvas);
+    for(const box of boxes){
+      const label = guessLabelForBox(box, textItems) || `Auto Field ${added + 1}`;
+      const source = sourceIdFromLabel(label, `auto_${currentFormKey}_${page}_${added + 1}`);
+      const field = {
+        id: makeUniqueFieldId(`auto_${currentFormKey}_${page}_${added + 1}`),
+        label,
+        source,
+        page,
+        type: 'text',
+        xPct: box.x / canvas.width,
+        yPct: box.y / canvas.height,
+        wPct: box.w / canvas.width,
+        hPct: box.h / canvas.height,
+        fontSize: 10
+      };
+      const key = `${field.page}:${field.xPct.toFixed(3)}:${field.yPct.toFixed(3)}:${field.wPct.toFixed(3)}:${field.hPct.toFixed(3)}`;
+      if(existingKeys.has(key)) continue;
+      existingKeys.add(key);
+      config.fields.push(field);
+      if(field.source && !existingInputIds.has(field.source)){
+        config.customDataFields.push({ id: field.source, label: field.label, type: 'text', defaultValue: '' });
+        existingInputIds.add(field.source);
+      }
+      added += 1;
+    }
+  }
+  if(!added){
+    setStatus('Auto detect me koi naya field nahi mila. Manual Add Field use karein.', 'bad');
+    return;
+  }
+  buildDataForm();
+  await renderPreview();
+  setStatus(`${added} auto fields add ho gaye. PDF text se label/input name bhi set ho gaye. Update Config dabayein.`, 'ok');
+}
+async function addCustomInput(){
+  if(!config) return;
+  const label = String(prompt('Naye input ka label likhein', 'New Input') || '').trim();
+  if(!label) return;
+  const suggestedId = label.replace(/[^\w]+/g, '_').replace(/^_+|_+$/g, '') || 'customInput';
+  const enteredId = String(prompt('Source field id likhein (PDF field me isi id ka use hoga)', suggestedId) || '').trim();
+  if(!enteredId) return;
+  const id = makeUniqueInputId(enteredId);
+  rememberConfigChange();
+  if(!Array.isArray(config.customDataFields)) config.customDataFields = [];
+  config.customDataFields.push({ id, label, type: 'text', defaultValue: '' });
+  buildDataForm();
+  setStatus(`Custom input add ho gaya: ${id}. PDF field ke Source field id me ye id use karein.`, 'ok');
+}
+async function deleteCustomInput(){
+  if(!config) return;
+  const selectedSource = String($('selSourceSelect')?.value || $('selSource')?.value || '').trim();
+  if(!selectedSource){
+    setStatus('Delete Input ke liye pehle source dropdown se input choose karein.', 'bad');
+    return;
+  }
+  const customFields = Array.isArray(config.customDataFields) ? config.customDataFields : [];
+  const customInput = customFields.find(field => field.id === selectedSource);
+  if(!customInput){
+    setStatus('Sirf Add Input se banaya hua custom input delete ho sakta hai. Built-in source delete nahi hoga.', 'bad');
+    return;
+  }
+  const linkedFields = (config.fields || []).filter(field => field.source === selectedSource);
+  const message = linkedFields.length
+    ? `"${customInput.label || selectedSource}" input delete karna hai? Isse linked ${linkedFields.length} PDF field box bhi delete honge.`
+    : `"${customInput.label || selectedSource}" input delete karna hai?`;
+  if(!confirm(message)) return;
+  rememberConfigChange();
+  config.customDataFields = customFields.filter(field => field.id !== selectedSource);
+  if(linkedFields.length){
+    config.fields = config.fields.filter(field => field.source !== selectedSource);
+    if(linkedFields.some(field => field.id === selectedFieldId)) selectedFieldId = null;
+  }
+  delete sharedFormData[selectedSource];
+  try { localStorage.setItem(DATA_LOCAL_KEY, JSON.stringify(sharedFormData)); } catch(e) {}
+  buildDataForm();
+  await renderPreview();
+  fillSelectedControls();
+  setStatus('Custom input delete ho gaya. Permanent save ke liye Update Config dabayein.', 'ok');
+}
+async function deleteMappedField(){
+  if(!selectedFieldId || !config?.fields) {
+    setStatus('Delete ke liye pehle field select karein.', 'bad');
+    return;
+  }
+  const before = config.fields.length;
+  rememberConfigChange();
+  config.fields = config.fields.filter(f => f.id !== selectedFieldId);
+  if(config.fields.length === before) return;
+  selectedFieldId = null;
+  await renderPreview();
+  fillSelectedControls();
+  setStatus('Selected field delete ho gaya. Permanent save ke liye Update Config dabayein.', 'ok');
+}
+function readFileAsDataUrl(file){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('File read failed'));
+    reader.readAsDataURL(file);
+  });
+}
+function makeFormKeyFromTitle(title){
+  const slug = String(title || 'custom-form')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'custom-form';
+  let key = slug;
+  let i = 1;
+  while(allConfigs?.forms?.[key]){
+    i += 1;
+    key = `${slug}-${i}`;
+  }
+  return key;
+}
+function getUploadFolderName(file){
+  const relativePath = String(file?.webkitRelativePath || '');
+  const firstPart = relativePath.split(/[\\/]/).filter(Boolean)[0];
+  return firstPart || String(file?.name || '').replace(/\.[^.]+$/, '') || 'Uploaded PDF Form';
+}
+function getSingleFormConfigFromUpload(uploaded, preferredKey = ''){
+  if(uploaded?.forms && typeof uploaded.forms === 'object'){
+    const keys = Object.keys(uploaded.forms);
+    const selectedKey = preferredKey && uploaded.forms[preferredKey] ? preferredKey : keys[0];
+    if(!selectedKey) throw new Error('Uploaded config me forms object empty hai');
+    return { key:selectedKey, config:uploaded.forms[selectedKey] };
+  }
+  return { key:'', config:uploaded };
+}
+async function importPdfFormFolder(){
+  if(!authState.isAdmin){
+    setStatus('Folder se form add karne ke liye admin login chahiye.', 'bad');
+    return;
+  }
+  const input = $('folderUploadInput');
+  const files = Array.from(input?.files || []);
+  if(!files.length) return;
+  try{
+    if(!allConfigs) await loadCombinedConfigs();
+    const pdfFile = files.find(file => /\.pdf$/i.test(file.name));
+    const jsonFile = files.find(file => /\.json$/i.test(file.name));
+    if(!pdfFile || !jsonFile){
+      throw new Error('Folder me ek PDF file aur ek config JSON file honi chahiye.');
+    }
+    const uploadedJson = JSON.parse(await jsonFile.text());
+    const folderName = getUploadFolderName(pdfFile);
+    const imported = getSingleFormConfigFromUpload(uploadedJson);
+    const formTitle = String(imported.config?.title || uploadedJson.title || folderName).trim() || folderName;
+    const formKey = makeFormKeyFromTitle(formTitle);
+    const importedConfig = sanitizeConfigFields({
+      ...structuredClone(imported.config || {}),
+      title:formTitle,
+      downloadName:imported.config?.downloadName || `${formKey}-filled.pdf`
+    });
+    if(!Array.isArray(importedConfig.fields)){
+      throw new Error('Config JSON me fields array missing hai.');
+    }
+    if(!allConfigs.forms) allConfigs.forms = {};
+    currentFormKey = formKey;
+    allConfigs.forms[formKey] = importedConfig;
+    config = sanitizeConfigFields(structuredClone(importedConfig));
+    defaultConfig = sanitizeConfigFields(structuredClone(importedConfig));
+    rebuildFormSelect();
+    templateBytes = await pdfFile.arrayBuffer();
+    await uploadTemplatePdfForEveryone(pdfFile, { newFormKey:formKey, formTitle });
+    rebuildFormSelect();
+    await saveConfigForEveryone();
+    await loadSelectedForm();
+    setStatus(`Folder upload se "${formTitle}" form add ho gaya.`, 'ok');
+  }catch(error){
+    console.error(error);
+    setStatus('Folder upload error: ' + error.message, 'bad');
+  }finally{
+    if(input) input.value = '';
+  }
+}
+async function uploadTemplatePdfForEveryone(file, options = {}){
+  if(!authState.isAdmin) {
+    setStatus('PDF sirf browser preview me upload hua. Sabke liye save karne ke liye admin login chahiye.', 'bad');
+    return;
+  }
+  setStatus('Template PDF server par upload ho raha hai...');
+  const pdfBase64 = await readFileAsDataUrl(file);
+  const result = await callAdminApi('/admin/forms-template/upload', {
+    formKey: options.formKey || currentFormKey,
+    newFormKey: options.newFormKey || '',
+    formTitle: options.formTitle || '',
+    fileName: file.name,
+    pdfBase64
+  });
+  allConfigs = result.config || allConfigs;
+  if(options.newFormKey){
+    currentFormKey = options.newFormKey;
+    rebuildFormSelect();
+  }
+  defaultConfig = sanitizeConfigFields(structuredClone(allConfigs.forms[currentFormKey]));
+  config = sanitizeConfigFields({
+    ...structuredClone(defaultConfig),
+    fields: structuredClone(config.fields || defaultConfig.fields || []),
+    customDataFields: structuredClone(config.customDataFields || defaultConfig.customDataFields || [])
+  });
+  setStatus(result.githubPdf ? 'PDF replace ho gayi: Supabase aur GitHub dono update ho gaye. Field mappings surakshit hain.' : 'PDF storage par upload ho gayi. Is naye form ki GitHub asset abhi configured nahi hai.', 'ok');
+}
+async function addPdfForm(){
+  if(!authState.isAdmin){
+    setStatus('Naya PDF form sirf admin add kar sakta hai.', 'bad');
+    return;
+  }
+  const title = String(prompt('Naye PDF form ka naam likhein', 'New PDF Form') || '').trim();
+  if(!title) return;
+  const fileInput = $('pdfFile');
+  fileInput.dataset.newFormTitle = title;
+  fileInput.dataset.newFormKey = makeFormKeyFromTitle(title);
+  fileInput.click();
+}
+async function replaceCurrentPdf(){
+  if(!authState.isAdmin){
+    setStatus('PDF replace karne ke liye admin login chahiye.', 'bad');
+    return;
+  }
+  if(!currentFormKey || !allConfigs?.forms?.[currentFormKey]){
+    setStatus('Pehle dropdown se form select karein.', 'bad');
+    return;
+  }
+  const currentTitle = getFormMeta(currentFormKey).title || currentFormKey;
+  if(!confirm(`"${currentTitle}" ki PDF replace karni hai? Nayi PDF save hone ke baad purani PDF storage se delete ho jayegi. Field mappings rahengi.`)) return;
+  const fileInput = $('pdfFile');
+  delete fileInput.dataset.newFormTitle;
+  delete fileInput.dataset.newFormKey;
+  fileInput.value = '';
+  fileInput.dataset.replaceCurrent = 'true';
+  fileInput.click();
+}
+async function deletePdfForm(){
+  if(!authState.isAdmin){
+    setStatus('PDF form sirf admin delete kar sakta hai.', 'bad');
+    return;
+  }
+  if(FORMS[currentFormKey]){
+    setStatus('Default form delete nahi ho sakta. Sirf admin-added form delete hoga.', 'bad');
+    return;
+  }
+  if(!allConfigs?.forms?.[currentFormKey]){
+    setStatus('Delete ke liye pehle PDF form select karein.', 'bad');
+    return;
+  }
+  const currentTitle = getFormMeta(currentFormKey).title || currentFormKey;
+  if(!confirm(`"${currentTitle}" PDF form delete karna hai?`)) return;
+  const enteredCode = String(prompt(`Safety code likhein: ${DELETE_FORM_CONFIRM_CODE}`) || '').trim();
+  if(enteredCode !== DELETE_FORM_CONFIRM_CODE){
+    setStatus('Safety code galat hai. PDF form delete nahi hua.', 'bad');
+    return;
+  }
+  const combined = getCombinedConfigForDownload();
+  delete combined.forms[currentFormKey];
+  const nextFormKey = Object.keys(combined.forms)[0] || Object.keys(FORMS)[0];
+  allConfigs = combined;
+  currentFormKey = nextFormKey;
+  rebuildFormSelect();
+  await loadSelectedForm();
+  setStatus('PDF form delete ho gaya. Permanent save ke liye Update Config dabayein.', 'ok');
+}
+async function applySavedConfig(combined, updateServerDefault = false){
+  allConfigs = combined;
+  if(updateServerDefault) serverConfigs = structuredClone(combined);
+  const sourceDefault = serverConfigs?.forms?.[currentFormKey] || allConfigs.forms[currentFormKey];
+  defaultConfig = sanitizeConfigFields(structuredClone(sourceDefault));
+  config = sanitizeConfigFields(structuredClone(allConfigs.forms[currentFormKey]));
+  clearConfigHistory();
+  await renderPreview();
+  fillSelectedControls();
+}
+function saveConfigHistory(combined){
+  try{
+    const history = JSON.parse(localStorage.getItem(CONFIG_HISTORY_LOCAL_KEY) || '[]');
+    history.unshift({savedAt:Date.now(), config:combined});
+    localStorage.setItem(CONFIG_HISTORY_LOCAL_KEY, JSON.stringify(history.slice(0, 10)));
+  }catch(_error){}
+}
+function loadConfigHistory(){
+  try{
+    const history = JSON.parse(localStorage.getItem(CONFIG_HISTORY_LOCAL_KEY) || '[]');
+    return Array.isArray(history) ? history.filter(item => item?.config?.forms) : [];
+  }catch(_error){ return []; }
+}
+async function restoreDefaultConfig(){
+  if(!defaultConfig) return;
+  if(!confirm('Is form ki default config restore karni hai?')) return;
+  rememberConfigChange();
+  config = sanitizeConfigFields(structuredClone(defaultConfig));
+  selectedFieldId = null;
+  buildDataForm();
+  await renderPreview();
+  fillSelectedControls();
+  setStatus('Default config restore ho gayi. Permanent rakhne ke liye Save Local Config dabayein.', 'ok');
+}
+async function showLocalConfigHistory(){
+  const history = loadConfigHistory();
+  if(!history.length){ alert('Abhi koi local config history available nahi hai.'); return; }
+  const choices = history.map((item, index) => `${index + 1}. ${new Date(item.savedAt).toLocaleString()}`).join('\n');
+  const selected = Number(prompt(`Config history:\n${choices}\n\nRestore ke liye number likhein (Cancel = close):`));
+  const item = history[selected - 1];
+  if(!item) return;
+  const form = item.config.forms[currentFormKey];
+  if(!form) return;
+  rememberConfigChange();
+  config = sanitizeConfigFields(structuredClone(form));
+  saveConfigBackup(item.config);
+  buildDataForm();
+  await renderPreview();
+  fillSelectedControls();
+  setStatus('Selected local config history restore ho gayi.', 'ok');
+}
+async function showAdminConfigHistory(){
+  if(!authState.isAdmin || !authState.user){
+    setStatus('Admin login required.', 'bad');
+    return;
+  }
+  try{
+    const token = await authState.user.getIdToken();
+    const response = await fetch(adminApiUrl('/admin/forms-config/history') + '?t=' + Date.now(), { headers:{Authorization:'Bearer ' + token}, cache:'no-store' });
+    const data = await response.json().catch(()=>({}));
+    if(!response.ok || data.ok === false) throw new Error(data.error || 'History load failed');
+    const history = Array.isArray(data.history) ? data.history : [];
+    if(!history.length){ alert('Server par abhi config history available nahi hai.'); return; }
+    const choices = history.map((item, index) => `${index + 1}. ${item.savedBy || 'admin'} - ${item.savedAt || ''}`).join('\n');
+    const selected = Number(prompt(`Admin config history:\n${choices}\n\nRestore ke liye number likhein (Cancel = close):`));
+    const item = history[selected - 1];
+    if(!item?.config?.forms?.[currentFormKey]) return;
+    rememberConfigChange();
+    allConfigs = structuredClone(item.config);
+    defaultConfig = sanitizeConfigFields(structuredClone(allConfigs.forms[currentFormKey]));
+    config = sanitizeConfigFields(structuredClone(defaultConfig));
+    buildDataForm();
+    await renderPreview();
+    fillSelectedControls();
+    setStatus('Server history restore ho gayi. Permanent karne ke liye Update Config dabayein.', 'ok');
+  }catch(error){
+    console.error(error);
+    setStatus('Admin history error: ' + error.message, 'bad');
+  }
+}
+async function saveConfigForEveryone(){
+  const combined = getCombinedConfigForDownload();
+  if(!authState.isAdmin){
+    saveConfigBackup(combined);
+    saveConfigHistory(combined);
+    await applySavedConfig(combined, false);
+    setStatus('Local config save ho gaya. Online/server config change nahi hui.', 'ok');
+    return;
+  }
+  setStatus('Latest config server par update ho raha hai...');
+  try{
+    await callAdminApi('/admin/forms-config/save', { config: combined });
+    saveConfigBackup(combined);
+    saveConfigHistory(combined);
+    await applySavedConfig(combined, true);
+    setStatus('Config update ho gaya. Sab users ko latest config auto load hoga.', 'ok');
+  }catch(error){
+    console.error(error);
+    setStatus('Update Config error: ' + error.message, 'bad');
+  }
+}
+
+$('formSelect').addEventListener('change', async e=>{
+  saveSharedFormData();
+  currentFormKey = e.target.value;
+  try{
+    await loadSelectedForm();
+  }catch(error){
+    console.error('Selected form load failed:', error);
+    setStatus('Form load nahi hua: ' + String(error?.message || error), 'bad');
+  }
+});
+$('previewBtn').addEventListener('click',()=>{ mobilePreviewRequested = true; renderPreview(); });
+$('downloadBtn').addEventListener('click', downloadPdf);
+$('printBtn').addEventListener('click', printPdf);
+$('clearDataBtn').addEventListener('click',()=>resetFormData(false));
+$('sampleDataBtn').addEventListener('click',()=>resetFormData(true));
+$('editMode').addEventListener('change',()=>{
+  document.body.classList.toggle('editOn',$('editMode').checked);
+  renderPreview();
+});
+$('saveLocalBtn').addEventListener('click',saveConfigForEveryone);
+$('undoConfigBtn').addEventListener('click',undoConfigChange);
+$('redoConfigBtn').addEventListener('click',redoConfigChange);
+$('restoreDefaultBtn').addEventListener('click',restoreDefaultConfig);
+$('configHistoryBtn').addEventListener('click',showLocalConfigHistory);
+$('adminHistoryBtn').addEventListener('click',showAdminConfigHistory);
+
+$('addFormBtn').addEventListener('click',addPdfForm);
+$('replaceCurrentPdfBtn').addEventListener('click',replaceCurrentPdf);
+$('autoDetectBtn').addEventListener('click',autoDetectFields);
+$('addFieldBtn').addEventListener('click',addMappedField);
+$('addInputBtn').addEventListener('click',addCustomInput);
+$('deleteInputBtn').addEventListener('click',deleteCustomInput);
+$('deleteFieldBtn').addEventListener('click',deleteMappedField);
+$('downloadConfigBtn').addEventListener('click',downloadConfig);
+$('resetConfigBtn').addEventListener('click',async()=>{rememberConfigChange(); localStorage.removeItem(getFormMeta(currentFormKey).localKey); config=sanitizeConfigFields(structuredClone(defaultConfig)); selectedFieldId=null; await renderPreview(); setStatus('Reset done','ok');});
+document.addEventListener('keydown', event=>{
+  if(!document.body.classList.contains('editOn') || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+  if(event.key.toLowerCase() === 'z' && !event.shiftKey){ event.preventDefault(); undoConfigChange(); }
+  else if(event.key.toLowerCase() === 'y' || (event.key.toLowerCase() === 'z' && event.shiftKey)){ event.preventDefault(); redoConfigChange(); }
+});
+$('folderUploadInput').addEventListener('change',importPdfFormFolder);
+$('pdfFile').addEventListener('change',async e=>{
+  const f=e.target.files[0]; if(!f)return;
+  try{
+    const newFormTitle = e.target.dataset.newFormTitle || '';
+    const newFormKey = e.target.dataset.newFormKey || '';
+    const replaceCurrent = e.target.dataset.replaceCurrent === 'true';
+    delete e.target.dataset.newFormTitle;
+    delete e.target.dataset.newFormKey;
+    delete e.target.dataset.replaceCurrent;
+    templateBytes=await f.arrayBuffer();
+    await renderPreview();
+    await uploadTemplatePdfForEveryone(f, { newFormKey, formTitle: newFormTitle });
+    if(newFormKey || replaceCurrent) await loadSelectedForm();
+    if(replaceCurrent) setStatus('Selected form ki PDF replace ho gayi. Existing field mappings save hain.', 'ok');
+  }catch(error){
+    console.error(error);
+    setStatus('PDF upload error: ' + error.message, 'bad');
+  }
+});
+$('configFile').addEventListener('change',async e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const uploaded=JSON.parse(await f.text());
+  if(uploaded.forms){
+    allConfigs=uploaded;
+    defaultConfig=sanitizeConfigFields(structuredClone(uploaded.forms[currentFormKey]));
+    if(!defaultConfig || !defaultConfig.fields) throw new Error(currentFormKey+' config missing in uploaded combined JSON');
+    config=sanitizeConfigFields(structuredClone(defaultConfig));
+  } else {
+    // backward compatibility: agar purani single-form JSON upload karo to current selected form me use ho jayegi
+    config=sanitizeConfigFields(uploaded);
+    if(!allConfigs) allConfigs={version:'1.0', forms:{}};
+    allConfigs.forms[currentFormKey]=structuredClone(config);
+  }
+  await renderPreview(); setStatus('Config uploaded','ok');
+});
+
+const fillColorInputEl = $('fillColorInput');
+if(fillColorInputEl){
+  fillColorInputEl.value = getFillColor();
+  fillColorInputEl.addEventListener('input', ()=>{
+    fillColorInputEl.value = normalizeHexColor(fillColorInputEl.value);
+    localStorage.setItem(FILL_COLOR_LOCAL_KEY, fillColorInputEl.value);
+    applyFillColorToPreview();
+  });
+}
+
+const typingModeSelectEl = $('typingModeSelect');
+if(typingModeSelectEl){
+  let savedMode = localStorage.getItem(TYPING_MODE_LOCAL_KEY);
+  if(!savedMode){
+    savedMode = localStorage.getItem(AUTO_HINDI_LOCAL_KEY) === '1' ? 'auto' : 'manual';
+  }
+  typingModeSelectEl.value = savedMode === 'manual' ? 'manual' : 'auto';
+  typingModeSelectEl.addEventListener('change', ()=>{
+    localStorage.setItem(TYPING_MODE_LOCAL_KEY, typingModeSelectEl.value);
+    localStorage.setItem(AUTO_HINDI_LOCAL_KEY, typingModeSelectEl.value === 'auto' ? '1' : '0');
+    if(isAutoHindiEnabled()){
+      document.querySelectorAll('[data-auto-hindi="1"]').forEach(el => applyAutoHindiToInput(el));
+      saveSharedFormData();
+      refreshOverlayTexts();
+      setStatus('Auto Hindi Typing ON','ok');
+    } else {
+      setStatus('Manual / Google Keyboard Mode ON','ok');
+    }
+  });
+}
+
+initAdminEditorAccess();
+init();
+</script>
+<script src="/site-theme.js" defer></script>
+</body>
+</html>
+
   data = prepareConditionalData(data);
   if(!shouldFillField(field, data)) return '';
   const casteValue = getCasteFieldValue(field, data);
