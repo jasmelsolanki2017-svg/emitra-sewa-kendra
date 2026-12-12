@@ -1874,6 +1874,23 @@ async function loadCombinedConfigs(){
         }
       }
 
+      // Restore the Page 2 Rajasthan state overlay in older server/browser configs.
+      // Keep any existing manually positioned state mapping unchanged.
+      if(bundledIncome && Array.isArray(bundledIncome.fields)){
+        const bundledStateField = bundledIncome.fields.find(field =>
+          Number(field.page) === 2 && String(field.source || '') === 'incomeState'
+        );
+        if(bundledStateField){
+          for(const targetConfig of [allConfigs.forms?.[incomeKey], serverConfigs.forms?.[incomeKey]]){
+            if(!targetConfig || !Array.isArray(targetConfig.fields)) continue;
+            const hasStateField = targetConfig.fields.some(field =>
+              Number(field.page) === 2 && String(field.source || '') === 'incomeState'
+            );
+            if(!hasStateField) targetConfig.fields.push(structuredClone(bundledStateField));
+          }
+        }
+      }
+
       // Restore the page-4 applicant details in older server/browser configs.
       // Preserve all existing IDs and their manually adjusted PDF positions.
       if(bundledIncome && Array.isArray(bundledIncome.fields)){
