@@ -1907,18 +1907,42 @@ async function loadCombinedConfigs(){
         }
       }
 
-      // Restore the automatically calculated total of all six family members' annual incomes.
+      // Restore every calculated family-income total field by its unique ID.
+      // This includes the second numeric field, Hindi words, and Page 4.
+      // Existing custom positions are kept unless two new Page 2 fields overlap.
       if(bundledIncome && Array.isArray(bundledIncome.fields)){
-        const bundledTotalField = bundledIncome.fields.find(field =>
-          Number(field.page) === 2 && String(field.source || '') === 'incomeFamilyAnnualIncomeTotal'
+        const totalFieldIds = new Set([
+          'ic_p2_incomeFamilyAnnualIncomeTotal',
+          'ic_p2_incomeFamilyAnnualIncomeTotal2',
+          'ic_p2_incomeFamilyAnnualIncomeTotalWords',
+          'ic_p4_incomeFamilyAnnualIncomeTotal'
+        ]);
+        const bundledTotalFields = bundledIncome.fields.filter(field =>
+          totalFieldIds.has(String(field.id || ''))
         );
-        if(bundledTotalField){
-          for(const targetConfig of [allConfigs.forms?.[incomeKey], serverConfigs.forms?.[incomeKey]]){
-            if(!targetConfig || !Array.isArray(targetConfig.fields)) continue;
-            const hasTotalField = targetConfig.fields.some(field =>
-              Number(field.page) === 2 && String(field.source || '') === 'incomeFamilyAnnualIncomeTotal'
-            );
-            if(!hasTotalField) targetConfig.fields.push(structuredClone(bundledTotalField));
+        for(const targetConfig of [allConfigs.forms?.[incomeKey], serverConfigs.forms?.[incomeKey]]){
+          if(!targetConfig || !Array.isArray(targetConfig.fields)) continue;
+          for(const bundledField of bundledTotalFields){
+            const existing = targetConfig.fields.find(field => String(field.id) === String(bundledField.id));
+            if(!existing){
+              targetConfig.fields.push(structuredClone(bundledField));
+              continue;
+            }
+            // Repair only the accidental same-position overlap from the earlier setup.
+            if(existing.id === 'ic_p2_incomeFamilyAnnualIncomeTotal2'){
+              const firstTotal = targetConfig.fields.find(field => field.id === 'ic_p2_incomeFamilyAnnualIncomeTotal');
+              if(firstTotal && Number(existing.yPct) === Number(firstTotal.yPct)){
+                existing.yPct = 0.49;
+              }
+            }
+            if(existing.id === 'ic_p2_incomeFamilyAnnualIncomeTotalWords'){
+              const secondTotal = targetConfig.fields.find(field => field.id === 'ic_p2_incomeFamilyAnnualIncomeTotal2');
+              const firstTotal = targetConfig.fields.find(field => field.id === 'ic_p2_incomeFamilyAnnualIncomeTotal');
+              if((secondTotal && Number(existing.yPct) === Number(secondTotal.yPct)) ||
+                 (firstTotal && Number(existing.yPct) === Number(firstTotal.yPct))){
+                existing.yPct = 0.51;
+              }
+            }
           }
         }
       }
