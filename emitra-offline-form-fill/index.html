@@ -1335,11 +1335,12 @@ function buildDataForm(){
           }
         }
         setSharedValue(id, input.value);
+        if(id === 'dob') syncAgeFromDob(sharedFormData);
         if(id === 'incomeDob') syncIncomeAgeFromDob();
         refreshOverlayTexts();
       });
-      input.addEventListener('change', ()=>{ applyAutoHindiToInput(input); hideHindiSuggestions(input); normalizeDateInputIfNeeded(input, id); setSharedValue(id, input.value); if(id === 'incomeDob') syncIncomeAgeFromDob(); refreshOverlayTexts(); });
-      input.addEventListener('blur', ()=>{ applyAutoHindiToInput(input); hideHindiSuggestions(input); normalizeDateInputIfNeeded(input, id); setSharedValue(id, input.value); if(id === 'incomeDob') syncIncomeAgeFromDob(); refreshOverlayTexts(); });
+      input.addEventListener('change', ()=>{ applyAutoHindiToInput(input); hideHindiSuggestions(input); normalizeDateInputIfNeeded(input, id); setSharedValue(id, input.value); if(id === 'dob') syncAgeFromDob(sharedFormData); if(id === 'incomeDob') syncIncomeAgeFromDob(); refreshOverlayTexts(); });
+      input.addEventListener('blur', ()=>{ applyAutoHindiToInput(input); hideHindiSuggestions(input); normalizeDateInputIfNeeded(input, id); setSharedValue(id, input.value); if(id === 'dob') syncAgeFromDob(sharedFormData); if(id === 'incomeDob') syncIncomeAgeFromDob(); refreshOverlayTexts(); });
       if(dateField){
         input.placeholder = 'DD-MM-YYYY';
         const dateRow = document.createElement('div');
