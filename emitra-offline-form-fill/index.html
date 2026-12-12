@@ -1669,9 +1669,9 @@ function preferNewerConfig(remoteConfig){
 
 async function loadCombinedConfigs(){
   if (allConfigs) return allConfigs;
-  // Start both requests together. Give a warm API a brief chance to retain
-  // live admin changes; a cold Render API falls back to bundled JSON instead
-  // of blocking the initial caste form.
+  // Start both requests together, but allow the API its full timeout window.
+  // The old 650ms race frequently discarded the latest uploaded PDF config
+  // while Render was still responding, causing the bundled older PDF to load.
   const bundledConfigPromise = fetch(COMBINED_CONFIG_URL, {cache:'default'}).then(async res=>{
     if(!res.ok) throw new Error('Load failed: '+COMBINED_CONFIG_URL);
     return await res.json();
@@ -1679,16 +1679,12 @@ async function loadCombinedConfigs(){
   const apiConfigPromise = fetchWithTimeout(
     adminApiUrl('/api/forms-config') + '?t=' + Date.now(),
     {cache:'no-store'},
-    1800
+    8000
   ).then(async apiRes=>{
     const apiData = await apiRes.json().catch(()=>({}));
     return apiRes.ok && apiData.ok !== false && apiData.config?.forms ? apiData.config : null;
   }).catch(()=>null);
-  const warmApiConfig = await Promise.race([
-    apiConfigPromise,
-    new Promise(resolve=>window.setTimeout(()=>resolve(null), 650))
-  ]);
-  const remoteConfig = warmApiConfig || await bundledConfigPromise;
+  const remoteConfig = (await apiConfigPromise) || await bundledConfigPromise;
   serverConfigs = structuredClone(remoteConfig);
   allConfigs = preferNewerConfig(remoteConfig);
   if(!allConfigs.forms) throw new Error('Combined config me forms object missing hai');
