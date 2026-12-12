@@ -1692,6 +1692,20 @@ async function loadCombinedConfigs(){
   serverConfigs = structuredClone(remoteConfig);
   allConfigs = preferNewerConfig(remoteConfig);
   if(!allConfigs.forms) throw new Error('Combined config me forms object missing hai');
+  // A browser-local mapping backup may be newer than the server config by
+  // timestamp, but it must never make an older PDF template replace the
+  // latest shared template uploaded by an admin. Keep local field mappings
+  // while taking the PDF URL/storage metadata from the server's latest upload.
+  for(const [formKey, serverForm] of Object.entries(serverConfigs.forms || {})){
+    if(!serverForm?.template || !serverForm?.templateUpdatedAt) continue;
+    const localForm = allConfigs.forms[formKey] || {};
+    allConfigs.forms[formKey] = {
+      ...localForm,
+      template: serverForm.template,
+      templateStorage: serverForm.templateStorage || localForm.templateStorage,
+      templateUpdatedAt: serverForm.templateUpdatedAt
+    };
+  }
   // A local backup may predate a newly added server form. Keep local edits,
   // but always merge newly available form keys into the local config.
   for(const [formKey, formConfig] of Object.entries(serverConfigs.forms || {})){
