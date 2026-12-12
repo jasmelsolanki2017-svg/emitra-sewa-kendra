@@ -5946,6 +5946,7 @@ app.post("/admin/forms-template/upload", async (req, res) => {
       : fileConfig;
     if (!current.forms || typeof current.forms !== "object") current.forms = {};
     if (!current.forms[formKey] || typeof current.forms[formKey] !== "object") current.forms[formKey] = { fields: [] };
+    const previousTemplateStoragePath = String(current.forms[formKey]?.templateStorage?.path || "").trim();
     current.forms[formKey] = {
       ...current.forms[formKey],
       title: formTitle || current.forms[formKey].title || formKey,
@@ -5961,6 +5962,17 @@ app.post("/admin/forms-template/upload", async (req, res) => {
     current.updatedAt = nowStamp();
     validateFormsFieldsConfig(current);
     await db.ref(FORMS_FIELDS_CONFIG_DB_PATH).set(current);
+    // Remove the previous PDF only after the new upload and config save succeed.
+    if (previousTemplateStoragePath && previousTemplateStoragePath !== uploadedTemplate.storagePath) {
+      try {
+        const { error: removeError } = await getSupabaseAdminClient()
+          .storage.from(SUPABASE_FORM_TEMPLATE_BUCKET)
+          .remove([previousTemplateStoragePath]);
+        if (removeError) console.warn("Previous form template cleanup failed:", removeError.message || removeError);
+      } catch (cleanupError) {
+        console.warn("Previous form template cleanup failed:", cleanupError.message || cleanupError);
+      }
+    }
     await db.ref(FORMS_FIELDS_CONFIG_HISTORY_DB_PATH).push({
       savedAt: current.updatedAt,
       savedBy: String(decoded?.email || "admin"),
