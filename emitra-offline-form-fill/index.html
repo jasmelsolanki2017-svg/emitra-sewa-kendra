@@ -1939,6 +1939,25 @@ async function loadCombinedConfigs(){
         }
       }
 
+      // Restore the numeric family-income total on Page 4 in older server/browser configs.
+      // Preserve any existing mapping and its manually adjusted position.
+      if(bundledIncome && Array.isArray(bundledIncome.fields)){
+        const bundledPage4Total = bundledIncome.fields.find(field =>
+          Number(field.page) === 4 &&
+          String(field.source || '') === 'incomeFamilyAnnualIncomeTotal'
+        );
+        if(bundledPage4Total){
+          for(const targetConfig of [allConfigs.forms?.[incomeKey], serverConfigs.forms?.[incomeKey]]){
+            if(!targetConfig || !Array.isArray(targetConfig.fields)) continue;
+            const hasPage4Total = targetConfig.fields.some(field =>
+              Number(field.page) === 4 &&
+              String(field.source || '') === 'incomeFamilyAnnualIncomeTotal'
+            );
+            if(!hasPage4Total) targetConfig.fields.push(structuredClone(bundledPage4Total));
+          }
+        }
+      }
+
       // Restore the page-4 applicant details in older server/browser configs.
       // Preserve all existing IDs and their manually adjusted PDF positions.
       if(bundledIncome && Array.isArray(bundledIncome.fields)){
