@@ -1324,9 +1324,10 @@ function buildDataForm(){
         input.setAttribute('autocapitalize','off');
         input.setAttribute('spellcheck','true');
       } else {
-        input.inputMode = (id==='aadhaar' || id==='janAadhaar' || id==='mobile' || id==='age' || id==='rationNumber' || dateField) ? 'numeric' : 'text';
+        input.inputMode = (id==='aadhaar' || id==='janAadhaar' || id==='mobile' || id==='age' || id==='rationNumber' || dateField || /^incomeFamily[1-6]AnnualIncome$/.test(id)) ? 'numeric' : 'text';
       }
       input.addEventListener('input', ()=>{
+        if(/^incomeFamily[1-6]AnnualIncome$/.test(id)) input.value = input.value.replace(/[^0-9]/g, '');
         if(hindiField && isAutoHindiEnabled()){
           if(/[\s,.;।\n]$/.test(input.value)){
             applyAutoHindiToInput(input);
@@ -1340,8 +1341,8 @@ function buildDataForm(){
         if(id === 'incomeDob') syncIncomeAgeFromDob();
         refreshOverlayTexts();
       });
-      input.addEventListener('change', ()=>{ applyAutoHindiToInput(input); hideHindiSuggestions(input); normalizeDateInputIfNeeded(input, id); setSharedValue(id, input.value); if(id === 'dob') syncAgeFromDob(sharedFormData); if(id === 'incomeDob') syncIncomeAgeFromDob(); refreshOverlayTexts(); });
-      input.addEventListener('blur', ()=>{ applyAutoHindiToInput(input); hideHindiSuggestions(input); normalizeDateInputIfNeeded(input, id); setSharedValue(id, input.value); if(id === 'dob') syncAgeFromDob(sharedFormData); if(id === 'incomeDob') syncIncomeAgeFromDob(); refreshOverlayTexts(); });
+      input.addEventListener('change', ()=>{ if(/^incomeFamily[1-6]AnnualIncome$/.test(id)) input.value = input.value.replace(/[^0-9]/g, ''); else applyAutoHindiToInput(input); hideHindiSuggestions(input); normalizeDateInputIfNeeded(input, id); setSharedValue(id, input.value); if(id === 'dob') syncAgeFromDob(sharedFormData); if(id === 'incomeDob') syncIncomeAgeFromDob(); refreshOverlayTexts(); });
+      input.addEventListener('blur', ()=>{ if(/^incomeFamily[1-6]AnnualIncome$/.test(id)) input.value = input.value.replace(/[^0-9]/g, ''); else applyAutoHindiToInput(input); hideHindiSuggestions(input); normalizeDateInputIfNeeded(input, id); setSharedValue(id, input.value); if(id === 'dob') syncAgeFromDob(sharedFormData); if(id === 'incomeDob') syncIncomeAgeFromDob(); refreshOverlayTexts(); });
       if(dateField){
         input.placeholder = 'DD-MM-YYYY';
         const dateRow = document.createElement('div');
