@@ -651,8 +651,8 @@ const normalizeTest = (raw) => {
     timeLimit:Number(raw.timeLimit || 20),
     totalQuestions:Number(raw.totalQuestions || questions.length),
     status:String(raw.status || $("statusInput").value || "active").trim().toLowerCase(),
-    date:String(raw.date || raw.publishDate || $("dateInput").value || new Date().toISOString().slice(0,10)).trim(),
-    publishDate:String(raw.publishDate || raw.date || $("dateInput").value || new Date().toISOString().slice(0,10)).trim(),
+    date:String(raw.date || raw.publishDate || $("dateInput").value || todayISO()).trim(),
+    publishDate:String(raw.publishDate || raw.date || $("dateInput").value || todayISO()).trim(),
     questions,
     updatedAt:now,
     createdAt:Number(raw.createdAt || now)
@@ -670,7 +670,10 @@ const requireAdmin = () => {
   if(!adminAllowed){ throw new Error("Admin verify nahi hua."); }
 };
 
-const todayISO = () => new Date().toISOString().slice(0,10);
+const todayISO = () => {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
 const currentMonthValue = () => todayISO().slice(0, 7);
 const monthRange = (monthValue = currentMonthValue()) => {
   const month = /^\d{4}-\d{2}$/.test(monthValue) ? monthValue : currentMonthValue();
@@ -1092,6 +1095,7 @@ const loadAdminTestsForMonth = () => {
 };
 
 $("adminMonthInput").value = currentMonthValue();
+$("dateInput").value = $("dateInput").value || todayISO();
 $("adminMonthInput").addEventListener("change", loadAdminTestsForMonth);
 $("adminCategoryFilter").addEventListener("change", () => {
   selectedTestIds.clear();
