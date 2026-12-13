@@ -206,6 +206,39 @@ aside.card.side .toolsRow > button#downloadConfigBtn{background:#7e22ce!importan
 aside.card.side .toolsRow > button#resetConfigBtn{background:#334155!important;background-image:linear-gradient(135deg,#64748b,#334155)!important;color:#fff!important;border:0!important}
 aside.card.side .toolsRow > button:disabled{opacity:.58!important;filter:saturate(.8)!important}
 
+
+/* Colourful Form Fill sidebar navigation */
+.offline-drive-sidebar .offline-drive-nav > a{
+  display:flex!important;
+  width:100%;
+  min-height:44px;
+  padding:12px 14px!important;
+  border:1px solid rgba(255,255,255,.30)!important;
+  border-radius:10px!important;
+  color:#fff!important;
+  font-weight:800!important;
+  text-decoration:none!important;
+  box-shadow:0 3px 9px rgba(0,20,55,.20);
+  transition:transform .18s ease,filter .18s ease,box-shadow .18s ease;
+}
+.offline-drive-sidebar .offline-drive-nav > a:nth-child(5n+1){background:linear-gradient(135deg,#1687e8,#0756ad)!important}
+.offline-drive-sidebar .offline-drive-nav > a:nth-child(5n+2){background:linear-gradient(135deg,#10a879,#08734f)!important}
+.offline-drive-sidebar .offline-drive-nav > a:nth-child(5n+3){background:linear-gradient(135deg,#8b5cf6,#5b35b5)!important}
+.offline-drive-sidebar .offline-drive-nav > a:nth-child(5n+4){background:linear-gradient(135deg,#f59e0b,#c65b08)!important}
+.offline-drive-sidebar .offline-drive-nav > a:nth-child(5n){background:linear-gradient(135deg,#e14d73,#a91f4c)!important}
+.offline-drive-sidebar .offline-drive-nav > a.active{
+  outline:2px solid #fff!important;
+  outline-offset:1px;
+  filter:brightness(1.12) saturate(1.12);
+}
+.offline-drive-sidebar .offline-drive-nav > a:hover{
+  color:#fff!important;
+  filter:brightness(1.13) saturate(1.15);
+  transform:translateX(3px);
+  box-shadow:0 6px 14px rgba(0,20,55,.30);
+}
+.offline-drive-sidebar .offline-drive-nav > a i{color:#fff!important}
+
 </style>
 <link rel="stylesheet" href="/site-theme.css">
 </head>
