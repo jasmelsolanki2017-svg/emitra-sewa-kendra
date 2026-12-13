@@ -889,7 +889,7 @@ window.appendQuestionsToTest = async () => {
       patch.category = String(raw.category || $("categoryInput").value || "Rajasthan GK").trim();
       patch.timeLimit = Number(raw.timeLimit || 20);
       patch.status = String(raw.status || $("statusInput").value || "active").trim().toLowerCase();
-      patch.date = String(raw.date || $("dateInput").value || new Date().toISOString().slice(0,10)).trim();
+      patch.date = String(raw.date || $("dateInput").value || todayISO()).trim();
       patch.createdAt = Date.now();
     }
     await update(ref(db, "mockTests/" + testId), patch);
