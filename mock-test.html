@@ -271,6 +271,17 @@ const normalizeDateValue = (value = "") => {
   const parsed = new Date(text);
   return Number.isNaN(parsed.getTime()) ? text : dateInputValue(parsed);
 };
+const getTestDate = (value = {}) => {
+  const storedDate = normalizeDateValue(value.date || value.publishDate || "");
+  const createdAt = Number(value.createdAt || 0);
+  if(storedDate && createdAt > 0){
+    const created = new Date(createdAt);
+    const utcDate = created.toISOString().slice(0, 10);
+    const localDate = dateInputValue(created);
+    if(storedDate === utcDate && localDate !== utcDate){ return localDate; }
+  }
+  return storedDate;
+};
 const shiftDate = (dateValue, days) => {
   const base = dateValue ? new Date(`${dateValue}T00:00:00`) : new Date();
   base.setDate(base.getDate() + days);
@@ -353,7 +364,7 @@ const categoryLabelMap = {
   "english": "English"
 };
 const getCategoryLabel = (test, testId = "") => categoryLabelMap[getTestCategorySlug(test, testId)] || String(test.category || test.subject || "General").trim() || "General";
-const getTimeLimitForCategory = (category = "", fallback = 20) => getCategorySlug(category) === "english" ? 10 : Number(fallback || 20);
+const getTimeLimitForCategory = (category = "", fallback = 20) => Number(fallback || 20);
 const testMatchesDirectSlug = (test, directValue = linkedTestId) => {
   const selectedSlug = getCategorySlug(directValue);
   return normalizeText(test.id) === normalizeText(directValue) || getTestCategorySlug(test, test.id) === selectedSlug;
@@ -406,8 +417,8 @@ const normalizeTest = (id, value = {}) => {
     timeLimit:getTimeLimitForCategory(category, value.timeLimit),
     totalQuestions:Number(value.totalQuestions || normalizeQuestionList(value.questions).length),
     status:value.status ?? "active",
-    date:String(value.date || value.publishDate || "").trim(),
-    publishDate:String(value.publishDate || value.date || "").trim(),
+    date:getTestDate(value),
+    publishDate:getTestDate(value),
     questions:normalizeQuestionList(value.questions)
   };
 };
@@ -528,7 +539,8 @@ const submitTest = async () => {
     if(isCorrect){ correct += 1; }
     return { question, selected, isCorrect };
   });
-  const wrong = total - correct;
+  const wrong = answers.filter((item) => item.selected && !item.isCorrect).length;
+  const unattempted = total - correct - wrong;
   const percentage = total ? Math.round((correct / total) * 100) : 0;
   const timeTakenSeconds = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
   const resultData = {
@@ -539,6 +551,7 @@ const submitTest = async () => {
     totalQuestions:total,
     correct,
     wrong,
+    unattempted,
     percentage,
     timeTaken:formatTime(timeTakenSeconds),
     submittedAt:new Date().toISOString()
@@ -564,6 +577,7 @@ const renderResult = (result, answers) => {
       <div class="result-stat"><small>Total</small><strong>${result.totalQuestions}</strong></div>
       <div class="result-stat"><small>Correct</small><strong>${result.correct}</strong></div>
       <div class="result-stat"><small>Wrong</small><strong>${result.wrong}</strong></div>
+      <div class="result-stat"><small>Unattempted</small><strong>${result.unattempted}</strong></div>
       <div class="result-stat"><small>Percentage</small><strong>${result.percentage}%</strong></div>
     </div>
     <p><strong>Time Taken:</strong> ${escapeHTML(result.timeTaken)}</p>
@@ -701,7 +715,7 @@ onAuthStateChanged(auth, (user) => {
   $("authStatus").innerHTML = user
     ? `Logged in: <strong>${escapeHTML(user.email || user.displayName || "User")}</strong>`
     : `Guest mode: test result screen par dikhega, history save nahi hogi.`;
-  $("loginPanel").classList.toggle("hidden", true);
+  $("loginPanel").classList.toggle("hidden", Boolean(user));
   if(user){
     onValue(query(ref(db, `mockResults/${user.uid}`), orderByChild("submittedAt"), limitToLast(50)), renderHistory, (error) => {
       $("historyList").innerHTML = `<div class="message">Score history load nahi hui: ${escapeHTML(error.message)}</div>`;
@@ -727,27 +741,29 @@ const readDirectTest = async (id) => {
 
 const readKnownCategoryDateTests = async (date) => {
   const slugs = ["rajasthan-gk", "reasoning", "ssc-level-math", "english"];
-  const directReads = await Promise.all(slugs.map((slug) => readDirectTest(categoryDateTestId(slug, date))));
-  return directReads.flat();
+  const dates = [date, shiftDate(date, -1)];
+  const directReads = await Promise.all(dates.map((day) => Promise.all(slugs.map((slug) => readDirectTest(categoryDateTestId(slug, day)))));
+  return directReads.flat(2);
 };
 
 const readDateTests = async (date) => {
   const rows = new Map();
+  const dates = [date, shiftDate(date, -1)];
   const addSnapshotRows = (snap) => {
     if(snap.exists()){
       snap.forEach((child) => rows.set(child.key, { id:child.key, ...(child.val() || {}) }));
     }
   };
   (await readKnownCategoryDateTests(date)).forEach((test) => rows.set(test.id, test));
-  const runIndexedDateQuery = async (field) => {
-    try{
-      addSnapshotRows(await get(query(ref(db, "mockTests"), orderByChild(field), equalTo(date))));
-    }catch(error){
-      console.warn(`mockTests ${field} indexed query failed, direct date IDs loaded instead.`, error);
+  for(const field of ["date", "publishDate"]){
+    for(const day of dates){
+      try{
+        addSnapshotRows(await get(query(ref(db, "mockTests"), orderByChild(field), equalTo(day))));
+      }catch(error){
+        console.warn(`mockTests ${field} indexed query failed for ${day}; direct date IDs were also checked.`, error);
+      }
     }
-  };
-  await runIndexedDateQuery("date");
-  await runIndexedDateQuery("publishDate");
+  }
   return Array.from(rows.values());
 };
 
