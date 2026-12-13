@@ -52,19 +52,19 @@
 
     <aside class="panel">
 
-      <section class="block"><p class="label">1. SELECT TYPE</p><div class="types"><button class="type active"><i class="fa-regular fa-id-card"></i>ID Card</button><button class="type"><i class="fa-solid fa-file-lines"></i>A4 Page</button><button class="type"><i class="fa-solid fa-id-badge"></i>PVC</button><button class="type"><i class="fa-solid fa-crop-simple"></i>Custom</button></div><div class="row"><label><input id="singleSide" type="checkbox"> Single Side</label><button id="localMode" class="switch active">Auto AI Crop</button><button id="manualMode" class="switch">Manual Crop</button></div></section>
+      <section class="block"><p class="label">1. SELECT TYPE</p><div class="types"><button class="type active"><i class="fa-regular fa-id-card"></i>ID Card</button><button class="type"><i class="fa-solid fa-file-lines"></i>A4 Page</button><button class="type"><i class="fa-solid fa-id-badge"></i>PVC</button><button class="type"><i class="fa-solid fa-crop-simple"></i>Custom</button></div><div class="row"><label><input id="singleSide" type="checkbox"> Single Side</label><button id="localMode" class="switch active">Auto Crop</button><button id="manualMode" class="switch">Manual Crop</button></div></section>
 
-      <section class="block"><p class="label">2. SCAN DOCUMENTS <span id="clear" style="float:right;color:#ef4444;cursor:pointer">CLEAR</span></p><p class="hint"><i class="fa-solid fa-circle-info"></i> हर बार Front या Back image चुनने पर A4 में नया card जुड़ेगा। Auto Crop कोने पहचानने की कोशिश करेगा। पहचान न होने पर चार नीले corners खुद set करके Confirm Scan करें।</p><div class="scan-grid"><label id="frontBox" class="scan"><i class="fa-solid fa-camera"></i><span>Add Front</span><input id="frontInput" type="file" accept="image/*" hidden></label><label id="backBox" class="scan"><i class="fa-solid fa-arrows-rotate"></i><span>Add Back</span><input id="backInput" type="file" accept="image/*" hidden></label></div><button id="aiCropPanel" class="button" style="width:100%;margin-top:10px"><i class="fa-solid fa-wand-magic-sparkles"></i> AI CROP SELECTED CARD</button></section>
+      <section class="block"><p class="label">2. SCAN DOCUMENTS <span id="clear" style="float:right;color:#ef4444;cursor:pointer">CLEAR</span></p><p class="hint"><i class="fa-solid fa-circle-info"></i> हर बार Front या Back image चुनने पर A4 में नया card जुड़ेगा। Auto Crop कोने पहचानने की कोशिश करेगा। पहचान न होने पर चार नीले corners खुद set करके Confirm Scan करें।</p><div class="scan-grid"><label id="frontBox" class="scan"><i class="fa-solid fa-camera"></i><span>Add Front</span><input id="frontInput" type="file" accept="image/*" hidden></label><label id="backBox" class="scan"><i class="fa-solid fa-arrows-rotate"></i><span>Add Back</span><input id="backInput" type="file" accept="image/*" hidden></label></div><button id="aiCropPanel" class="button" style="width:100%;margin-top:10px"><i class="fa-solid fa-wand-magic-sparkles"></i> AUTO CROP SELECTED CARD</button></section>
 
       <section class="block"><p class="label">3. QUEUE <span id="queueCount" class="badge" style="float:right">0 Cards</span></p><div id="queueList" class="queue-list"><div class="queue-empty">No ID card selected</div></div><div class="twocol"><button id="reset" class="button"><i class="fa-solid fa-rotate-left"></i> RESET</button><button id="fit" class="button"><i class="fa-solid fa-expand"></i> AUTO FIT</button></div></section>
 
-      <section class="export"><div class="export-head"><p class="label">EXPORT &amp; PRINT</p><span class="badge">1 Page</span></div><button id="print" class="button primary"><i class="fa-solid fa-print"></i> PRINT / SAVE PDF</button><div class="twocol" style="margin-top:0"><button id="jpg" class="button"><i class="fa-solid fa-image"></i> JPG</button><button id="png" class="button"><i class="fa-solid fa-file-image"></i> PNG</button></div><p class="note">Auto Crop आपके अपने server पर OpenCV से होता है। फोटो किसी बाहरी AI service को नहीं भेजी जाती और स्थायी रूप से save नहीं होती।</p></section>
+      <section class="export"><div class="export-head"><p class="label">EXPORT &amp; PRINT</p><span class="badge">1 Page</span></div><button id="print" class="button primary"><i class="fa-solid fa-print"></i> PRINT / SAVE PDF</button><div class="twocol" style="margin-top:0"><button id="jpg" class="button"><i class="fa-solid fa-image"></i> JPG</button><button id="png" class="button"><i class="fa-solid fa-file-image"></i> PNG</button></div><p class="note">Auto Crop आपके browser में OpenCV.js से होता है। फोटो किसी server या AI service पर upload नहीं होती।</p></section>
 
     </aside>
 
     <section class="work"><div class="zoom"><button id="zoomOut">−</button><span id="zoomText">100%</span><button id="zoomIn">+</button></div><div id="paper" class="paper"><div id="empty" class="empty">Aadhaar, PAN, Voter ID या किसी भी card की Front और Back photo upload करें।<br>फिर card को drag करके अपनी जगह set करें।</div></div></section>
 
-    <nav class="tools"><button id="localCrop" class="round green" title="Smart crop in browser"><i class="fa-solid fa-crop-simple"></i></button><button id="aiCrop" class="round" title="AI Crop — consent required"><i class="fa-solid fa-wand-magic-sparkles"></i></button><button id="download" class="round pink" title="Download JPG"><i class="fa-solid fa-download"></i></button><button id="rotate" class="round" title="Rotate selected"><i class="fa-solid fa-rotate-right"></i></button><button id="fitTool" class="round" title="Auto fit"><i class="fa-solid fa-expand"></i></button><button id="trash" class="round pink" title="Delete selected"><i class="fa-solid fa-trash"></i></button></nav>
+    <nav class="tools"><button id="localCrop" class="round green" title="Smart crop in browser"><i class="fa-solid fa-crop-simple"></i></button><button id="aiCrop" class="round" title="Auto Crop in browser"><i class="fa-solid fa-wand-magic-sparkles"></i></button><button id="download" class="round pink" title="Download JPG"><i class="fa-solid fa-download"></i></button><button id="rotate" class="round" title="Rotate selected"><i class="fa-solid fa-rotate-right"></i></button><button id="fitTool" class="round" title="Auto fit"><i class="fa-solid fa-expand"></i></button><button id="trash" class="round pink" title="Delete selected"><i class="fa-solid fa-trash"></i></button></nav>
 
   </main>
 
@@ -508,76 +508,159 @@
 
       }
 
-      function cropApiUrl() { return location.protocol==="file:" || /emitrawala\.online|github\.io$/i.test(location.hostname) ? "https://emitra-sewa-kendra.onrender.com/api/id-card-ai-crop" : "/api/id-card-ai-crop"; }
+      async function ensureOpenCv() {
+        if (window.cv && window.cv.Mat) return window.cv;
+        if (!window.__opencvReady) {
+          window.__opencvReady = new Promise((resolve, reject) => {
+            window.Module = window.Module || {};
+            window.Module.onRuntimeInitialized = () => resolve(window.cv);
+            const script = document.createElement("script");
+            script.src = "https://docs.opencv.org/4.x/opencv.js";
+            script.async = true;
+            script.onerror = () => reject(new Error("OpenCV.js load nahi hua. Internet connection check karein."));
+            document.head.appendChild(script);
+          });
+        }
+        const cv = await window.__opencvReady;
+        if (!cv || !cv.Mat) throw new Error("OpenCV.js ready nahi hua.");
+        return cv;
+      }
+
+      function orderDocumentPoints(points) {
+        const sum = points.map(p => p.x + p.y);
+        const diff = points.map(p => p.x - p.y);
+        return {
+          tl: points[sum.indexOf(Math.min(...sum))],
+          br: points[sum.indexOf(Math.max(...sum))],
+          tr: points[diff.indexOf(Math.max(...diff))],
+          bl: points[diff.indexOf(Math.min(...diff))]
+        };
+      }
+
+      async function detectAndCropInBrowser(source) {
+        const cv = await ensureOpenCv();
+        const image = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error("Photo open nahi ho payi."));
+          img.src = source;
+        });
+        const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
+        const input = document.createElement("canvas");
+        input.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        input.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        input.getContext("2d").drawImage(image, 0, 0, input.width, input.height);
+
+        let src, gray, blurred, edges, contours, hierarchy, kernel;
+        let best = null, bestArea = 0;
+        try {
+          src = cv.imread(input);
+          gray = new cv.Mat();
+          blurred = new cv.Mat();
+          edges = new cv.Mat();
+          contours = new cv.MatVector();
+          hierarchy = new cv.Mat();
+          kernel = cv.Mat.ones(5, 5, cv.CV_8U);
+          cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+          cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0);
+          cv.Canny(blurred, edges, 45, 140);
+          cv.morphologyEx(edges, edges, cv.MORPH_CLOSE, kernel);
+          cv.findContours(edges, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+
+          const imageArea = input.width * input.height;
+          for (let i = 0; i < contours.size(); i++) {
+            const contour = contours.get(i);
+            const perimeter = cv.arcLength(contour, true);
+            const approx = new cv.Mat();
+            cv.approxPolyDP(contour, approx, 0.02 * perimeter, true);
+            const area = Math.abs(cv.contourArea(contour));
+            if (approx.rows === 4 && area > imageArea * 0.12 && area > bestArea && cv.isContourConvex(approx)) {
+              const pts = [];
+              for (let j = 0; j < 4; j++) pts.push({x: approx.intAt(j, 0), y: approx.intAt(j, 1)});
+              const ordered = orderDocumentPoints(pts);
+              const top = Math.hypot(ordered.tr.x - ordered.tl.x, ordered.tr.y - ordered.tl.y);
+              const bottom = Math.hypot(ordered.br.x - ordered.bl.x, ordered.br.y - ordered.bl.y);
+              const left = Math.hypot(ordered.bl.x - ordered.tl.x, ordered.bl.y - ordered.tl.y);
+              const right = Math.hypot(ordered.br.x - ordered.tr.x, ordered.br.y - ordered.tr.y);
+              const ratio = Math.max(top, bottom) / Math.max(1, Math.max(left, right));
+              if ((ratio >= 1.15 && ratio <= 2.15) || (ratio >= 0.46 && ratio <= 0.87)) {
+                best = ordered;
+                bestArea = area;
+              }
+            }
+            contour.delete();
+            approx.delete();
+          }
+          if (!best) throw new Error("Card ke chaar corners clear nahi mile. Manual Crop mein blue points set karein.");
+
+          let outWidth = Math.round(Math.max(
+            Math.hypot(best.tr.x-best.tl.x, best.tr.y-best.tl.y),
+            Math.hypot(best.br.x-best.bl.x, best.br.y-best.bl.y)
+          ));
+          let outHeight = Math.round(Math.max(
+            Math.hypot(best.bl.x-best.tl.x, best.bl.y-best.tl.y),
+            Math.hypot(best.br.x-best.tr.x, best.br.y-best.tr.y)
+          ));
+          const factor = Math.min(1, 2400 / Math.max(outWidth, outHeight));
+          outWidth = Math.max(2, Math.round(outWidth * factor));
+          outHeight = Math.max(2, Math.round(outHeight * factor));
+
+          const sourcePoints = cv.matFromArray(4, 1, cv.CV_32FC2, [
+            best.tl.x, best.tl.y, best.tr.x, best.tr.y,
+            best.br.x, best.br.y, best.bl.x, best.bl.y
+          ]);
+          const destinationPoints = cv.matFromArray(4, 1, cv.CV_32FC2, [
+            0, 0, outWidth - 1, 0, outWidth - 1, outHeight - 1, 0, outHeight - 1
+          ]);
+          const transform = cv.getPerspectiveTransform(sourcePoints, destinationPoints);
+          let warped = new cv.Mat();
+          cv.warpPerspective(src, warped, transform, new cv.Size(outWidth, outHeight), cv.INTER_CUBIC, cv.BORDER_REPLICATE);
+          if (outWidth < outHeight) {
+            const rotated = new cv.Mat();
+            cv.rotate(warped, rotated, cv.ROTATE_90_CLOCKWISE);
+            warped.delete();
+            warped = rotated;
+          }
+          const output = document.createElement("canvas");
+          cv.imshow(output, warped);
+          const result = output.toDataURL("image/jpeg", 0.96);
+          sourcePoints.delete(); destinationPoints.delete(); transform.delete(); warped.delete();
+          return result;
+        } finally {
+          [src, gray, blurred, edges, contours, hierarchy, kernel].forEach(mat => { if (mat) mat.delete(); });
+        }
+      }
 
       async function runAiCrop(automatic=false, target=selected) {
-
-        if(!target || !cards[target]) { if(!automatic) alert("पहले Front या Back card select करें।"); return; }
-
-
-
-        const button=$("aiCrop"), panelButton=$("aiCropPanel"), card=cards[target], revision=card.revision;
-
-        button.disabled=true; panelButton.disabled=true; button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i>';
-
-        const scanBoxId=card.face==="front" ? "frontBox" : "backBox";
-
-        $(scanBoxId).querySelector("span").textContent="Scanning…";
-
-        try {
-
-          const blob=await (await fetch(card.original || card.source)).blob(), form=new FormData();
-
-          form.append("image",blob,"id-card.jpg"); form.append("consent","true");
-
-          let response=await fetch(cropApiUrl(),{method:"POST",body:form,signal:AbortSignal.timeout(60000)});
-
-          // Allows a safe staged deploy: the previously deployed server keeps the legacy path.
-
-          if(response.status===404) response=await fetch(cropApiUrl().replace("/id-card-ai-crop","/aadhaar-ai-crop"),{method:"POST",body:form});
-
-          const data=await response.json();
-
-          if(!response.ok || !data.success) throw new Error(data.error || "AI crop failed.");
-
-          // A replaced or deleted side must never be overwritten by an older scan response.
-
-          if(cards[target] !== card || card.revision !== revision) return;
-
-          card.source=data.image || await cropToBounds(card.original || card.source,data.crop); card.img.src=card.source;
-
-          const confidence=data.confidence ?? data.crop?.confidence ?? 0;
-
-          $(scanBoxId).querySelector("span").textContent=data.engine==="safe-original" ? "Original ready" : "Crop ready";
-
-          if(!automatic) alert((data.engine==="document-scanner" ? "Document crop ready" : "AI Crop ready")+" ("+Math.round(confidence*100)+"% confidence).");
-
-        } catch(error) {
-
-          if(cards[target] === card && card.revision === revision) {
-
-            $(scanBoxId).querySelector("span").textContent="Adjust corners";
-
-            // Detection failed: open the four-corner editor instead of stopping
-
-            // with an error. The user can drag the blue points and confirm.
-
-            select(target);
-
-            openManualCrop();
-
-            alert("Auto detection card ke corners nahi pakad paya. Ab photo par diye 4 neele points ko card ke corners par set karke Confirm Scan dabayein.");
-
-          } else if(!automatic) {
-
-            alert(error.message || "Auto Crop failed.");
-
-          }
-
+        if(!target || !cards[target]) {
+          if(!automatic) alert("पहले Front या Back card select करें।");
+          return;
         }
-
-        finally { button.disabled=false; panelButton.disabled=false; button.innerHTML='<i class="fa-solid fa-wand-magic-sparkles"></i>'; }
-
+        const button=$("aiCrop"), panelButton=$("aiCropPanel"), card=cards[target], revision=card.revision;
+        button.disabled=true; panelButton.disabled=true;
+        button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i>';
+        const scanBoxId=card.face==="front" ? "frontBox" : "backBox";
+        $(scanBoxId).querySelector("span").textContent="Browser mein scan…";
+        try {
+          const cropped = await detectAndCropInBrowser(card.original || card.source);
+          if(cards[target] !== card || card.revision !== revision) return;
+          card.source=cropped;
+          card.img.src=card.source;
+          $(scanBoxId).querySelector("span").textContent="Crop ready";
+          if(!automatic) alert("Auto Crop complete — photo browser mein hi process hui.");
+        } catch(error) {
+          if(cards[target] === card && card.revision === revision) {
+            $(scanBoxId).querySelector("span").textContent="Adjust corners";
+            select(target);
+            openManualCrop();
+            alert((error.message || "Auto Crop complete nahi hua.") + "\\nManual Crop mein 4 neele points card ke corners par set karke Confirm Scan dabayein.");
+          } else if(!automatic) {
+            alert(error.message || "Auto Crop failed.");
+          }
+        } finally {
+          button.disabled=false; panelButton.disabled=false;
+          button.innerHTML='<i class="fa-solid fa-wand-magic-sparkles"></i>';
+        }
       }
 
       function reset() { Object.keys(cards).forEach(remove); $("frontBox").classList.remove("ready");$("backBox").classList.remove("ready");$("frontBox").querySelector("span").textContent="Add Front";$("backBox").querySelector("span").textContent="Add Back";zoom=1;setZoom(); }
