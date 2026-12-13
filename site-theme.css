@@ -935,3 +935,175 @@ body.site-theme-premium nav ul li a:focus-visible{
     font-size:13px;
   }
 }
+
+
+/* Homepage floating Age Calculator + WhatsApp controls */
+html.site-theme-premium body .whatsapp-btn,
+body.site-theme-premium .whatsapp-btn{
+  position:fixed!important;
+  right:28px!important;
+  bottom:28px!important;
+  width:58px!important;
+  height:58px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  padding:0!important;
+  margin:0!important;
+  border:3px solid #fff!important;
+  border-radius:50%!important;
+  background:#20c766!important;
+  color:#fff!important;
+  font-size:30px!important;
+  line-height:1!important;
+  text-decoration:none!important;
+  box-shadow:0 5px 18px rgba(0,0,0,.28)!important;
+  z-index:1200!important;
+}
+html.site-theme-premium body .whatsapp-btn i,
+body.site-theme-premium .whatsapp-btn i{
+  margin:0!important;
+  line-height:1!important;
+}
+html.site-theme-premium body .age-float-btn,
+body.site-theme-premium .age-float-btn{
+  position:fixed!important;
+  right:30px!important;
+  bottom:102px!important;
+  width:54px!important;
+  height:54px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  padding:0!important;
+  border:3px solid #fff!important;
+  border-radius:50%!important;
+  background:#0875c9!important;
+  color:#fff!important;
+  font-size:23px!important;
+  line-height:1!important;
+  box-shadow:0 5px 18px rgba(0,0,0,.25)!important;
+  z-index:1200!important;
+}
+html.site-theme-premium body .age-float-btn:hover,
+body.site-theme-premium .age-float-btn:hover{
+  background:#ff8a1c!important;
+  color:#fff!important;
+  transform:translateY(-2px);
+}
+html.site-theme-premium body .age-modal,
+body.site-theme-premium .age-modal{
+  z-index:1500!important;
+  backdrop-filter:blur(3px);
+}
+html.site-theme-premium body .age-modal-box,
+body.site-theme-premium .age-modal-box{
+  max-height:calc(100dvh - 36px);
+  overflow-y:auto;
+  background:#fff!important;
+  color:#172033!important;
+  border:1px solid #c9d9ec!important;
+  border-top:5px solid #ff8a1c!important;
+  border-radius:16px!important;
+}
+html.site-theme-premium body .age-modal-box h2,
+html.site-theme-premium body .age-modal-box strong,
+body.site-theme-premium .age-modal-box h2,
+body.site-theme-premium .age-modal-box strong{
+  color:#0757a6!important;
+}
+html.site-theme-premium body .age-modal-box label,
+body.site-theme-premium .age-modal-box label{
+  color:#24364d!important;
+}
+html.site-theme-premium body .age-modal-box input,
+body.site-theme-premium .age-modal-box input{
+  background:#fff!important;
+  color:#172033!important;
+  border-color:#b9cce2!important;
+}
+html.site-theme-premium body .age-modal-box .age-result-card,
+body.site-theme-premium .age-modal-box .age-result-card{
+  background:#eaf4ff!important;
+  border-color:#bfd6ef!important;
+}
+html.dark-mode.site-theme-premium body .age-modal-box,
+html.site-theme-premium body.dark-mode .age-modal-box,
+body.dark-mode .age-modal-box{
+  background:#101b2d!important;
+  color:#e8f1ff!important;
+  border-color:#35506f!important;
+  border-top-color:#ffad55!important;
+}
+html.dark-mode.site-theme-premium body .age-modal-box h2,
+html.dark-mode.site-theme-premium body .age-modal-box strong,
+html.site-theme-premium body.dark-mode .age-modal-box h2,
+html.site-theme-premium body.dark-mode .age-modal-box strong,
+body.dark-mode .age-modal-box h2,
+body.dark-mode .age-modal-box strong{
+  color:#ffb15c!important;
+}
+html.dark-mode.site-theme-premium body .age-modal-box label,
+html.site-theme-premium body.dark-mode .age-modal-box label,
+body.dark-mode .age-modal-box label{
+  color:#d8e5f5!important;
+}
+html.dark-mode.site-theme-premium body .age-modal-box input,
+html.site-theme-premium body.dark-mode .age-modal-box input,
+body.dark-mode .age-modal-box input{
+  background:#081322!important;
+  color:#f5f8ff!important;
+  border-color:#35506f!important;
+}
+html.dark-mode.site-theme-premium body .age-modal-box .age-result-card,
+html.site-theme-premium body.dark-mode .age-modal-box .age-result-card,
+body.dark-mode .age-modal-box .age-result-card{
+  background:#0b2749!important;
+  border-color:#35506f!important;
+}
+html.dark-mode.site-theme-premium body .age-modal-box .age-result-card span,
+html.site-theme-premium body.dark-mode .age-modal-box .age-result-card span,
+body.dark-mode .age-modal-box .age-result-card span{
+  color:#cbd8ea!important;
+}
+html.dark-mode.site-theme-premium body .age-modal-box .age-status,
+html.site-theme-premium body.dark-mode .age-modal-box .age-status,
+body.dark-mode .age-modal-box .age-status{
+  color:#ffbd76!important;
+}
+html.dark-mode.site-theme-premium body .age-modal-box .age-modal-close,
+html.site-theme-premium body.dark-mode .age-modal-box .age-modal-close,
+body.dark-mode .age-modal-box .age-modal-close{
+  background:#203754!important;
+  color:#fff!important;
+}
+html.dark-mode.site-theme-premium body .whatsapp-btn,
+html.site-theme-premium body.dark-mode .whatsapp-btn,
+body.dark-mode .whatsapp-btn{
+  background:#20c766!important;
+  color:#fff!important;
+}
+html.dark-mode.site-theme-premium body .age-float-btn,
+html.site-theme-premium body.dark-mode .age-float-btn,
+body.dark-mode .age-float-btn{
+  background:#167ed0!important;
+  color:#fff!important;
+}
+@media(max-width:768px){
+  html.site-theme-premium body .whatsapp-btn,
+  body.site-theme-premium .whatsapp-btn{
+    right:16px!important;
+    bottom:20px!important;
+    width:52px!important;
+    height:52px!important;
+    font-size:27px!important;
+  }
+  html.site-theme-premium body .age-float-btn,
+  body.site-theme-premium .age-float-btn{
+    right:17px!important;
+    bottom:84px!important;
+    width:50px!important;
+    height:50px!important;
+    font-size:21px!important;
+  }
+}
