@@ -778,8 +778,9 @@ const loadTestsForSelectedScope = async () => {
     }else{
       const selectedSlug = getCategorySlug(activeCategory);
       if(selectedSlug && selectedSlug !== "all"){
-        const directId = categoryDateTestId(activeCategory, selectedDate);
-        rows = directId ? await readDirectTest(directId) : [];
+        const directIds = [categoryDateTestId(activeCategory, selectedDate), categoryDateTestId(activeCategory, shiftDate(selectedDate, -1))].filter(Boolean);
+        const directRows = await Promise.all(directIds.map((id) => readDirectTest(id)));
+        rows = directRows.flat();
       }else{
         rows = await readDateTests(selectedDate);
       }
