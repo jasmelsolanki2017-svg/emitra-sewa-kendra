@@ -742,7 +742,7 @@ const readDirectTest = async (id) => {
 const readKnownCategoryDateTests = async (date) => {
   const slugs = ["rajasthan-gk", "reasoning", "ssc-level-math", "english"];
   const dates = [date, shiftDate(date, -1)];
-  const directReads = await Promise.all(dates.map((day) => Promise.all(slugs.map((slug) => readDirectTest(categoryDateTestId(slug, day)))));
+  const directReads = await Promise.all(dates.map((day) => Promise.all(slugs.map((slug) => readDirectTest(categoryDateTestId(slug, day))))));
   return directReads.flat(2);
 };
 
