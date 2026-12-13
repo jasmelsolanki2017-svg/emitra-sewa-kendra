@@ -204,7 +204,7 @@ const auth = getAuth(app);
 const db = getDatabase(app);
 const categories = ["All","Rajasthan GK","Reasoning","SSC Level Math","English"];
 const themeStorageKey = "emitraTheme";
-const visiblePastDays = 7;
+const earliestSelectableDate = "2000-01-01";
 let currentUser = null;
 let allTests = [];
 let historyRows = [];
@@ -288,18 +288,16 @@ const shiftDate = (dateValue, days) => {
   return dateInputValue(base);
 };
 const compareDateValue = (a = "", b = "") => String(normalizeDateValue(a)).localeCompare(String(normalizeDateValue(b)));
-const minVisibleDate = () => shiftDate(dateInputValue(), -visiblePastDays);
+const minVisibleDate = () => earliestSelectableDate;
 const maxVisibleDate = () => dateInputValue();
 const isDateInVisibleWindow = (dateValue = "") => {
   const date = normalizeDateValue(dateValue);
   if(!date){ return false; }
-  return compareDateValue(date, minVisibleDate()) >= 0 && compareDateValue(date, maxVisibleDate()) <= 0;
+  return compareDateValue(date, maxVisibleDate()) <= 0;
 };
 const clampVisibleDate = (dateValue = "") => {
   const date = normalizeDateValue(dateValue) || maxVisibleDate();
-  if(compareDateValue(date, minVisibleDate()) < 0){ return minVisibleDate(); }
-  if(compareDateValue(date, maxVisibleDate()) > 0){ return maxVisibleDate(); }
-  return date;
+  return compareDateValue(date, maxVisibleDate()) > 0 ? maxVisibleDate() : date;
 };
 const formatDisplayDate = (dateValue) => {
   const normalized = normalizeDateValue(dateValue);
@@ -460,8 +458,8 @@ const renderTests = () => {
   const linkedTest = linkedTestId ? visibleTests.find((test) => test.questions.length && testMatchesDirectSlug(test, linkedTestId)) : null;
   const visible = linkedTest ? [linkedTest] : filteredTests;
   const directNote = linkedTest ? `<div class="message direct-test-note">Direct test link open hai: ${escapeHTML(linkedTest.category)}. <a href="mock-test.html">All Tests Dekhein</a></div>` : "";
-  const missingDirectNote = linkedTestId && !linkedTest ? `<div class="message direct-test-note">Is direct link ka test available window me nahi mila. Future tests hidden hain aur sirf today + pichhle ${visiblePastDays} din ke tests dikhte hain. <a href="mock-test.html">All Tests Dekhein</a></div>` : "";
-  const windowNote = `<div class="message direct-test-note">Sirf today aur pichhle ${visiblePastDays} din ke active tests available hain. Future tests date aane par automatically show honge.</div>`;
+  const missingDirectNote = linkedTestId && !linkedTest ? `<div class="message direct-test-note">Is direct link ka test nahi mila. Test ki date/category select karke dekhein. <a href="mock-test.html">All Tests Dekhein</a></div>` : "";
+  const windowNote = `<div class="message direct-test-note">Purane tests dekhne ke liye date picker se koi bhi purani date select karein. Future tests date aane par show honge.</div>`;
   let cardsHtml = (directNote || missingDirectNote) + (linkedTest ? "" : windowNote);
   if(visible.length){
     visible.forEach((test) => {
