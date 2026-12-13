@@ -627,7 +627,7 @@
           ));
           let outHeight=Math.round(Math.max(
             Math.hypot(best.bl.x-best.tl.x,best.bl.y-best.tl.y),
-            Math.hypot(best.br.x-best.tr.x,best.br.tr?.y-best.tr.y)
+            Math.hypot(best.br.x-best.tr.x,best.br.y-best.tr.y)
           ));
           const factor=Math.min(1,2600/Math.max(outWidth,outHeight));
           outWidth=Math.max(2,Math.round(outWidth*factor));
