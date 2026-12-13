@@ -68,7 +68,7 @@
 
   </main>
 
-  <div class="mobile"><button id="mobileCrop" class="button">SMART CROP</button><button id="mobilePrint" class="button primary">PRINT</button></div>
+  <div class="mobile"><button id="mobileCrop" class="button">AUTO CROP</button><button id="mobilePrint" class="button primary">PRINT</button></div>
 
   <section id="manualModal" class="manual-modal" hidden aria-modal="true" role="dialog" aria-labelledby="manualTitle">
 
@@ -366,7 +366,7 @@
 
       function rotate() { if(selected && cards[selected]) { cards[selected].position.rotation=(cards[selected].position.rotation+90)%360;place(cards[selected]); } }
 
-      function runLocalCrop() { if(!selected || !cards[selected]) return; const card=cards[selected], image=new Image(); image.onload=()=>{card.source=localCrop(image);card.img.src=card.source;}; image.src=card.source; }
+      function runLocalCrop() { runAiCrop(false); }
 
       function cropToBounds(source, crop) {
 
