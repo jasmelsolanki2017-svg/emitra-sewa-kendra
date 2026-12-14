@@ -622,11 +622,11 @@ const FORM_SCHEMAS = {
       ['permanentAddress','स्थाई पता','textarea','मकान नं. 24, वार्ड 7, ग्राम रामपुरा'],
       ['village','गाँव/शहर','text','रामपुरा'], ['tehsil','तहसील','text','पीलीबंगा'], ['district','जिला','text','हनुमानगढ़'],
       ['dob','जन्म दिनांक DD-MM-YYYY','text','15-08-1998'], ['birthPlace','जन्म स्थान','text','पीलीबंगा'], ['age','उम्र (DOB से auto)','text',''],
-      ['gender','लिंग','select:पुरुष=पुरुष,महिला=महिला','पुरुष'], ['maritalStatus','वैवाहिक स्थिति','select:विवाहित=विवाहित,अविवाहित=अविवाहित','विवाहित'],
+      ['gender','लिंग','select:male=पुरुष,female=महिला','male'], ['maritalStatus','वैवाहिक स्थिति','select:married=विवाहित,unmarried=अविवाहित','married'],
       ['religionApplicant','धर्म आवेदक','select:=चुनें,हिन्दू=हिन्दू,मुस्लिम=मुस्लिम,सिख=सिख,ईसाई=ईसाई,बौद्ध=बौद्ध,जैन=जैन,पारसी=पारसी,अन्य=अन्य','हिन्दू'], ['religionFather','धर्म पिता','select:=चुनें,हिन्दू=हिन्दू,मुस्लिम=मुस्लिम,सिख=सिख,ईसाई=ईसाई,बौद्ध=बौद्ध,जैन=जैन,पारसी=पारसी,अन्य=अन्य','हिन्दू'],
       ['subCasteApplicant','उपजाति आवेदक','text','मेघवाल'], ['subCasteFather','उपजाति पिता','text','मेघवाल'],
       ['educationCasteReligion','शिक्षा/व्यवसाय में दर्ज जाति/धर्म','text','अनुसूचित जाति / हिन्दू'],
-      ['rajasthanResident','राजस्थान मूल निवासी','select:हाँ=हाँ,नहीं=नहीं','हाँ'],
+      ['rajasthanResident','राजस्थान मूल निवासी','select:yes=हाँ,no=नहीं','yes'],
       ['mobile','मोबाइल नंबर','text','9876543210'], ['date','दिनांक DD-MM-YYYY','text','05-06-2026'], ['place','स्थान','text','हनुमानगढ़'],
       ['rationNumber','राशन कार्ड नंबर','text','RJ1234567890'],
       ['printPatwariData','पटवारी रिपोर्ट data print karein?','select:हाँ=हाँ,नहीं=नहीं','हाँ']
@@ -1210,9 +1210,9 @@ const INCOME_FORM_SCHEMA = [
     ['incomeVillage','गाँव/शहर','text',''],['incomeTehsil','तहसील','text',''],['incomeDistrict','जिला','text',''],
     ['incomeState','राज्य','text','राजस्थान'],
     ['incomeDob','जन्म दिनांक','text',''],['incomeBirthPlace','जन्म स्थान','text',''],['incomeAge','उम्र','text',''],
-    ['incomeGender','लिंग','select:पुरुष=पुरुष,महिला=महिला','पुरुष'],['incomeMaritalStatus','वैवाहिक स्थिति','select:विवाहित=विवाहित,अविवाहित=अविवाहित','विवाहित'],
+    ['incomeGender','लिंग','select:male=पुरुष,female=महिला','male'],['incomeMaritalStatus','वैवाहिक स्थिति','select:married=विवाहित,unmarried=अविवाहित','married'],
     ['incomeReligion','धर्म','select:हिन्दू=हिन्दू,मुस्लिम=मुस्लिम,सिख=सिख,ईसाई=ईसाई,बौद्ध=बौद्ध,जैन=जैन,पारसी=पारसी,अन्य=अन्य','हिन्दू'],['incomeCaste','जाति','text',''],['incomeSubCaste','उप जाति','text',''],
-    ['incomeResident','राजस्थान मूल निवासी','select:हाँ=हाँ,नहीं=नहीं','हाँ'],['incomeTaxPayer','आयकरदाता','select:हाँ=हाँ,नहीं=नहीं','नहीं'],['incomeMobile','मोबाइल नंबर','text',''],
+    ['incomeResident','राजस्थान मूल निवासी','select:yes=हाँ,no=नहीं','yes'],['incomeTaxPayer','आयकरदाता','select:yes=हाँ,no=नहीं','no'],['incomeMobile','मोबाइल नंबर','text',''],
     ['incomePanNumber','PAN कार्ड नंबर','text',''],['incomeTinNumber','TIN नंबर','text','']
   ]},
   {group:'परिवार के सदस्य और आय', fields:[
