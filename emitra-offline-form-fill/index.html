@@ -1344,8 +1344,22 @@ function buildDataForm(){
     const count=document.createElement('span'); count.textContent=group.fields.length+' fields'; head.appendChild(count);
     section.appendChild(head);
     const grid=document.createElement('div'); grid.className='grid'; section.appendChild(grid);
+    const isIncomeFamilyGroup = currentFormKey === 'income-certificate' && group.group === 'परिवार के सदस्य और आय';
+    let visibleFamilyCount = 2;
+    if(isIncomeFamilyGroup){
+      for(let member=3; member<=6; member++){
+        const hasSavedValue = ['Name','Age','Relation','Occupation','AnnualIncome'].some(key => String(sharedFormData['incomeFamily'+member+key] ?? '').trim() !== '');
+        if(hasSavedValue) visibleFamilyCount = member;
+      }
+    }
     for (const [id,label,type,def] of group.fields) {
       const wrap=document.createElement('div'); wrap.className=(type==='textarea'?'field full':'field');
+      const familyMatch = isIncomeFamilyGroup ? id.match(/^incomeFamily([1-6])(?:Name|Age|Relation|Occupation|AnnualIncome)$/) : null;
+      if(familyMatch){
+        const memberNumber = Number(familyMatch[1]);
+        wrap.dataset.familyMember = String(memberNumber);
+        if(memberNumber > visibleFamilyCount) wrap.style.display = 'none';
+      }
       const lab=document.createElement('label'); lab.textContent=label; wrap.appendChild(lab);
       let input;
       if (type==='textarea') { input=document.createElement('textarea'); }
@@ -1416,6 +1430,28 @@ function buildDataForm(){
         wrap.appendChild(input);
       }
       grid.appendChild(wrap);
+    }
+    if(isIncomeFamilyGroup){
+      const addMemberButton = document.createElement('button');
+      addMemberButton.type = 'button';
+      addMemberButton.className = 'secondary';
+      addMemberButton.style.marginTop = '12px';
+      addMemberButton.textContent = visibleFamilyCount >= 6 ? 'अधिकतम 6 सदस्य जोड़ दिए गए' : '+ एक सदस्य जोड़ें';
+      addMemberButton.disabled = visibleFamilyCount >= 6;
+      addMemberButton.addEventListener('click', ()=>{
+        const nextMember = visibleFamilyCount + 1;
+        section.querySelectorAll('[data-family-member="'+nextMember+'"]').forEach(field => field.style.display = '');
+        visibleFamilyCount = nextMember;
+        addMemberButton.textContent = visibleFamilyCount >= 6 ? 'अधिकतम 6 सदस्य जोड़ दिए गए' : '+ एक सदस्य जोड़ें';
+        addMemberButton.disabled = visibleFamilyCount >= 6;
+      });
+      section.appendChild(addMemberButton);
+      const helper = document.createElement('small');
+      helper.textContent = 'शुरुआत में 2 सदस्य दिखेंगे। जरूरत के अनुसार बटन दबाकर अधिकतम 6 सदस्य जोड़ सकते हैं।';
+      helper.style.display = 'block';
+      helper.style.marginTop = '6px';
+      helper.style.opacity = '.75';
+      section.appendChild(helper);
     }
     root.appendChild(section);
   }
