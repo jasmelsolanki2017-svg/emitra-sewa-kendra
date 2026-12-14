@@ -1359,6 +1359,20 @@ function buildDataForm(){
         const memberNumber = Number(familyMatch[1]);
         wrap.dataset.familyMember = String(memberNumber);
         if(memberNumber > visibleFamilyCount) wrap.style.display = 'none';
+        if(id.endsWith('Name')){
+          const memberHeading = document.createElement('div');
+          memberHeading.className = 'incomeFamilyMemberHeading';
+          memberHeading.dataset.familyMember = String(memberNumber);
+          memberHeading.style.cssText = 'grid-column:1 / -1;display:flex;align-items:center;gap:10px;margin-top:'+(memberNumber===1?'4px':'18px')+';padding:11px 14px;background:#eaf3ff;border:1px solid #b8d4f5;border-left:5px solid #2878c7;border-radius:9px;color:#174a7e;font-weight:700;';
+          const numberBadge = document.createElement('span');
+          numberBadge.textContent = String(memberNumber);
+          numberBadge.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;border-radius:50%;background:#2878c7;color:#fff;font-size:14px;';
+          const headingText = document.createElement('span');
+          headingText.textContent = 'परिवार सदस्य ' + memberNumber + ' — विवरण';
+          memberHeading.append(numberBadge, headingText);
+          if(memberNumber > visibleFamilyCount) memberHeading.style.display = 'none';
+          grid.appendChild(memberHeading);
+        }
       }
       const lab=document.createElement('label'); lab.textContent=label; wrap.appendChild(lab);
       let input;
