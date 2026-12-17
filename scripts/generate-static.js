@@ -83,6 +83,14 @@ const getLastDateUrgency = (item = {}, now = new Date()) => {
   const diffDays = Math.round((date - today) / DAY_MS);
   return diffDays >= 0 && diffDays <= LAST_DATE_SOON_DAYS ? { date, diffDays } : null;
 };
+const filterOpenApplications = (posts, now = new Date()) => {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return posts.filter((item) => {
+    const lastDate = parsePostLastDate(getPostLastDate(item));
+    if (!lastDate) return true; // Keep records whose official deadline has not been supplied.
+    return lastDate >= today; // The application deadline remains valid through the stated date.
+  });
+};
 const sortPostsByLastDateUrgency = (posts, now = new Date()) => {
   const urgent = [], normal = [];
   sortRows([...posts]).forEach((item) => {
@@ -152,7 +160,7 @@ const injectHomepageLists = (jobs, portal) => {
   ];
   configs.forEach(([listId,target]) => {
     const sourceRows = target === "latestJob"
-      ? jobs.filter((item) => !item.postTarget || item.postTarget === "latestJob")
+      ? filterOpenApplications(jobs.filter((item) => !item.postTarget || item.postTarget === "latestJob"))
       : target === "currentAffairs"
         ? jobs.filter((item) => String(item.postTarget || item.advancedArticleData?.postTarget || "").toLowerCase().replace(/[^a-z]/g,"") === "currentaffairs")
         : rowsFrom(portal[target] || {}).concat(jobs.filter((item) => item.postTarget === target));
@@ -176,7 +184,7 @@ const injectHomepageNews = (updates, jobs = []) => {
   };
   const visibleRows = sortRows(rowsFrom(updates).filter((item) => item.visible === true && String(item.status || "published").toLowerCase() === "published"));
   const urgentRows = sortPostsByLastDateUrgency(
-    jobs.filter((item) => (!item.postTarget || item.postTarget === "latestJob") && getLastDateUrgency(item))
+    filterOpenApplications(jobs.filter((item) => (!item.postTarget || item.postTarget === "latestJob") && getLastDateUrgency(item)))
   ).map((item) => {
     const urgency = getLastDateUrgency(item);
     return {
@@ -254,7 +262,7 @@ async function main() {
   const portal = portalData || {};
   for (const [target, [file, title]] of Object.entries(categoryMeta)) {
     const rows = target === "latestJob"
-      ? jobs.filter((item) => !item.postTarget || item.postTarget === "latestJob")
+      ? filterOpenApplications(jobs.filter((item) => !item.postTarget || item.postTarget === "latestJob"))
       : rowsFrom(portal[target] || {}).concat(jobs.filter((item) => item.postTarget === target));
     const sorted = target === "latestJob" ? sortPostsByLastDateUrgency(rows) : sortRows(rows);
     const deduped = [...new Map(sorted.map((item) => [slug(item.sourceJobId || item.id, item), item])).values()];
@@ -264,7 +272,7 @@ async function main() {
   const caRows = sortRows(jobs.filter((item) => String(item.postTarget || item.advancedArticleData?.postTarget || "").toLowerCase().replace(/[^a-z]/g,"") === "currentaffairs"));
   fs.writeFileSync(path.join(root, "current-affairs.html"), currentAffairsHtml(caRows), "utf8");
   fs.mkdirSync(dataDir, { recursive:true });
-  const latestJobRows = sortPostsByLastDateUrgency(jobs.filter((item) => !item.postTarget || item.postTarget === "latestJob"));
+  const latestJobRows = sortPostsByLastDateUrgency(filterOpenApplications(jobs.filter((item) => !item.postTarget || item.postTarget === "latestJob")));
   fs.writeFileSync(path.join(dataDir, "latest-jobs-lite.json"), JSON.stringify(latestJobRows.map(lightweightJob)), "utf8");
   const publicUpdates = sortRows(rowsFrom(updatesData).filter((item) => item.visible === true && String(item.status || "published").toLowerCase() === "published"))
     .map((item) => ({ text:item.text || item.title || "Latest Update", url:item.url || item.link || item.postUrl || "", createdAt:item.createdAt || item.updatedAt || 0 }));
