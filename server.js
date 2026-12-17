@@ -695,7 +695,7 @@ const AUTO_JOB_MAX_DRAFT_LIMIT = 120;
 const AUTO_JOB_MAX_PAGE_LIMIT = 80;
 const AUTO_JOB_MAX_PER_SOURCE_LIMIT = 40;
 const AUTO_JOB_MIN_NOTICE_DATE_ISO = String(process.env.AUTO_JOB_MIN_NOTICE_DATE || "2026-06-10").trim();
-const CRAWLER_REQUIRED_FIELDS = ["title", "department", "totalPosts", "importantDates", "qualification", "applicationFee", "officialNotification", "officialWebsite"];
+const CRAWLER_REQUIRED_FIELDS = ["title", "department", "totalPosts", "importantDates", "qualification", "officialNotification", "officialWebsite"]; // Application fee may legitimately be absent from an official notice.
 const BILINGUAL_PUBLIC_FIELDS = [
   "title",
   "seoTitle",
@@ -2357,11 +2357,13 @@ const rewriteQuickPostDraft = async ({ url = "", pageText = "", prompt = "" } = 
     detailLink: url
   });
   const rewritePrompt = [
-    prompt || "Source content ko Hindi me unique, factual job/news article draft me rewrite karo.",
+    prompt || "Source notification ko padhkar decide karo ki ise E-Mitra Wala par job post banana chahiye ya nahi, phir factual Hindi recruitment draft banao.",
     BILINGUAL_PROMPT_INSTRUCTION,
     "Output sirf valid JSON do. Markdown/code fence/explanation mat do.",
-    "JSON keys: title, department, totalPosts, importantDates, applicationFeeManual, qualification, shortInfo, pageContent, postTarget, metaDescription.",
-    "Rules: facts invent mat karo, missing data blank rakho, public-friendly Hindi article banao, copied wording avoid karo.",
+    "JSON keys: title, department, totalPosts, importantDates, applicationFeeManual, qualification, shortInfo, pageContent, postTarget, metaDescription, ageLimit, vacancyDetails, selectionProcess, howToApply, officialNotification, officialWebsite, applyOnline, lastApplyDate, jobDecision, decisionReason, applicationStatus, officialSourceVerified.",
+    "Eligibility filter: publish candidate sirf sarkari/central/state department, public-sector bank/PSU, government board/commission/university ya officially authorized public recruitment ho. Private jobs, coaching ads, result/admit-card-only notices, news articles, duplicate notices, expired application windows aur unrelated pages ko jobDecision=skip mark karo. Agar dates unclear hon ya source authenticity confirm na ho to jobDecision=review mark karo.",
+    "Official proof: official notification PDF/page aur official apply website ke exact URLs do. Third-party page ho to usme diye official links verify karke hi fill karo. Link na mile to blank rakho aur review mark karo.",
+    "Facts invent mat karo. Total posts, dates, fee, age, qualification aur category-wise vacancy sirf source text se lo. Missing fee ko blank chhod sakte ho; missing critical facts ko blank chhodkar review mark karo. Application window close ho chuki ho to expired mark karo. Public-friendly Hindi article banao, copied wording avoid karo.",
     JSON.stringify({
       sourceUrl: url,
       content: String(pageText || "").slice(0, 12000)
@@ -2375,7 +2377,7 @@ const rewriteQuickPostDraft = async ({ url = "", pageText = "", prompt = "" } = 
       prompt: rewritePrompt,
       system: "You rewrite Indian government job/news source pages into factual Hindi article drafts.",
       temperature: 0.25,
-      maxTokens: 1400
+      maxTokens: 3200
     });
     parsed = parseJsonFromAiText(ai.text);
   } catch (err) {
