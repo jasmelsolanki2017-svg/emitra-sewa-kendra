@@ -2351,41 +2351,41 @@ const upsertDailyCurrentAffairs = async (db, options = {}) => {
 };
 
 const cleanQuickPostField = (value = "") => String(value || "")
-  .replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>/gi, " ")
+  .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
   .replace(/<[^>]*>/g, " ")
   .replace(/(?:skip to content|skip to main content|menu home|home latest job|join our telegram|follow us|share this|advertisement|read more|subscribe now|about us|contact us|privacy policy|disclaimer|copyright|all rights reserved|sarkari result)/gi, " ")
-  .replace(/\\s+/g, " ")
+  .replace(/\s+/g, " ")
   .trim();
 
 const cleanQuickPostSection = (value = "", maxLength = 5000) => {
-  const raw = String(value || "").replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>/gi, " ");
-  const lines = raw.split(/\\r?\\n/)
+  const raw = String(value || "").replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ");
+  const lines = raw.split(/\r?\n/)
     .map((line) => cleanQuickPostField(line))
     .filter((line) => line && !/^(skip to content|menu|home|latest jobs?|admit cards?|results?|answer keys?|syllabus|about us|contact us|privacy policy|disclaimer|advertisement|subscribe|follow us|join our telegram|sarkari ?result|copyright)/i.test(line))
-    .filter((line) => !/^(www\\.|https?:\\/\\/|©|all rights reserved)/i.test(line));
+    .filter((line) => !/^(www\.|https?:\/\/|©|all rights reserved)/i.test(line));
   const unique = [];
   const seen = new Set();
   for (const line of lines) {
     const key = line.toLowerCase();
     if (!seen.has(key)) { seen.add(key); unique.push(line); }
   }
-  return unique.join("\\n").slice(0, maxLength).trim();
+  return unique.join("\n").slice(0, maxLength).trim();
 };
 
 const quickPostFieldLooksContaminated = (value = "") => {
   const text = cleanQuickPostField(value);
-  return !text || text.length > 1200 || /skip to content|menu home|latest job|admit card|about us|contact us|privacy policy|disclaimer|copyright|sarkari ?result|join our telegram|follow us|advertisement|www\\.|\\.com\\b/i.test(text);
+  return !text || text.length > 1200 || /skip to content|menu home|latest job|admit card|about us|contact us|privacy policy|disclaimer|copyright|sarkari ?result|join our telegram|follow us|advertisement|www\.|\.com\b/i.test(text);
 };
 
 const inferQuickPostTarget = (title = "", body = "") => {
   const primary = cleanQuickPostField(title).toLowerCase();
-  if (/answer\\s*key|उत्तर\\s*कुंजी/.test(primary)) return "answerKey";
-  if (/admit\\s*card|hall\\s*ticket/.test(primary)) return "admitCard";
+  if (/answer\s*key|उत्तर\s*कुंजी/.test(primary)) return "answerKey";
+  if (/admit\s*card|hall\s*ticket/.test(primary)) return "admitCard";
   if (/result|परिणाम|रिजल्ट/.test(primary)) return "result";
   if (/syllabus|पाठ्यक्रम/.test(primary)) return "syllabus";
   if (/admission|प्रवेश/.test(primary)) return "admission";
-  if (/current\\s*affairs|करंट अफेयर्स/.test(primary)) return "currentAffairs";
-  if (/notification|सूचना|विज्ञप्ति/.test(primary) && !/online\\s*form|eligibility\\s*test|\\btet\\b|application\\s*form/.test(primary)) return "notification";
+  if (/current\s*affairs|करंट अफेयर्स/.test(primary)) return "currentAffairs";
+  if (/notification|सूचना|विज्ञप्ति/.test(primary) && !/online\s*form|eligibility\s*test|\btet\b|application\s*form/.test(primary)) return "notification";
   if (!primary || /job update|latest update|government update/.test(primary)) return detectPostTarget(title, "", cleanQuickPostSection(body, 3500));
   return "latestJob";
 };
@@ -2393,9 +2393,9 @@ const inferQuickPostTarget = (title = "", body = "") => {
 const extractQuickPostDepartment = (source = "") => {
   const text = cleanQuickPostSection(source, 9000);
   const patterns = [
-    /board\\s+of\\s+school\\s+education\\s*,?\\s*haryana\\s*\\(?\\s*bseh\\s*\\)?/i,
-    /board\\s+of\\s+secondary\\s+education\\s*,?\\s*haryana\\s*\\(?\\s*bseh\\s*\\)?/i,
-    /bseh\\s+haryana/i
+    /board\s+of\s+school\s+education\s*,?\s*haryana\s*\(?\s*bseh\s*\)?/i,
+    /board\s+of\s+secondary\s+education\s*,?\s*haryana\s*\(?\s*bseh\s*\)?/i,
+    /bseh\s+haryana/i
   ];
   for (const pattern of patterns) {
     const match = text.match(pattern);
@@ -2456,7 +2456,7 @@ const rewriteQuickPostDraft = async ({ url = "", pageText = "", prompt = "" } = 
   }
   const sourceTitle = extractQuickPostTitle(pageText);
   const aiTitle = cleanQuickPostField(parsed.title || "");
-  const titleLooksContaminated = !aiTitle || aiTitle.length > 125 || /skip to content|menu home|short information|post date|www\\.|\\.com/i.test(aiTitle);
+  const titleLooksContaminated = !aiTitle || aiTitle.length > 125 || /skip to content|menu home|short information|post date|www\.|\.com/i.test(aiTitle);
   const safeTitle = (titleLooksContaminated ? sourceTitle : aiTitle).slice(0, 115) || cleanQuickPostField(fallback.title).slice(0, 115) || "Job Update";
   const aiShortInfo = cleanQuickPostField(parsed.shortInfo || "");
   const safeShortInfo = !quickPostFieldLooksContaminated(aiShortInfo) && aiShortInfo.length >= 25
