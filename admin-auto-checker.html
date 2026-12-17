@@ -573,7 +573,7 @@
         $("quickSingleStatus").innerText="Source fetch + rewrite ho raha hai...";
         const result=await callAdminApi("/api/quick-post/rewrite-single",{url:getValue("quickSingleUrl"),prompt:quickPrompt(),...getAiRequestOptions()});
         await loadServerState().catch(()=>{});
-        $("quickSingleStatus").innerText=result.skipped?`Duplicate skip: ${result.reason||"already exists"}`:`Draft ready: ${result.draft?.title||result.title||result.draftId}. Ab Job Drafts & Review me kholkar check karein.`;
+        $("quickSingleStatus").innerText=result.reason==="not_eligible"?`Is notice ki job post nahi banayi: ${result.decisionReason||"Yeh recruitment post ke liye eligible nahi hai."}`:result.skipped?`Duplicate skip: ${result.reason||"already exists"}`:`Draft ready: ${result.draft?.title||result.title||result.draftId}. Ab Job Drafts & Review me kholkar check karein.`;
       }catch(error){
         $("quickSingleStatus").innerText="Rewrite error: "+error.message;
       }
