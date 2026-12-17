@@ -4371,7 +4371,7 @@ async function publishAutoJobDraft(db, draftId, payload = {}) {
     applyLink: toText(draft.applyLink || "#"),
     applyOnline: toText(draft.applyOnline || draft.applyLink || "#"),
     detailLink: toText(draft.detailLink || draft.sourceLink || "#"),
-    officialNotification: toText(draft.officialNotification || draft.detailLink || draft.sourceLink || "#"),
+    officialNotification: toText(draft.officialNotification || draft.detailLink || "#"),
     officialWebsite: isAggregatorPortalUrl(draft.officialWebsite || draft.officialLink) ? "" : toText(draft.officialWebsite || draft.officialLink),
     sourceName: toText(draft.sourceName),
     sourceLink: toText(draft.sourceLink),
