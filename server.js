@@ -6620,113 +6620,20 @@ app.post("/admin/auto-job-checker/state", async (req, res) => {
   }
 });
 
-app.post("/admin/auto-job-checker/source/save", async (req, res) => {
-  try {
-    const { db } = await requireAdmin(req);
-    const sourceId = String(req.body?.sourceId || "").trim();
-    const source = sourcePayloadFromRequest(req.body?.source || {});
-    const targetRef = sourceId ? db.ref(`autoJobSources/${sourceId}`) : db.ref("autoJobSources").push();
-    const id = sourceId || targetRef.key;
-    if (sourceId) {
-      await targetRef.update(source);
-    } else {
-      await targetRef.set({ ...source, createdAt: nowStamp() });
-    }
-    return res.json({ ok: true, sourceId: id });
-  } catch (err) {
-    return res.status(err.statusCode || 500).json({ ok: false, error: err.message });
-  }
+app.post("/admin/auto-job-checker/source/save", async (_req, res) => {
+  return res.status(410).json({ ok: false, disabled: true, error: "Source management has been removed. Use Manual Job Maker." });
 });
 
-app.post("/admin/auto-job-checker/source/delete", async (req, res) => {
-  try {
-    const { db } = await requireAdmin(req);
-    const sourceId = String(req.body?.sourceId || "").trim();
-    if (!sourceId) {
-      return res.status(400).json({ ok: false, error: "Source ID required" });
-    }
-    await db.ref(`autoJobSources/${sourceId}`).remove();
-    return res.json({ ok: true });
-  } catch (err) {
-    return res.status(err.statusCode || 500).json({ ok: false, error: err.message });
-  }
+app.post("/admin/auto-job-checker/source/delete", async (_req, res) => {
+  return res.status(410).json({ ok: false, disabled: true, error: "Source management has been removed. Use Manual Job Maker." });
 });
 
-app.post("/admin/auto-job-checker/source/test", async (req, res) => {
-  try {
-    const { db } = await requireAdmin(req);
-    const sourceId = String(req.body?.sourceId || "").trim();
-    let source = null;
-    if (sourceId) {
-      const snapshot = await db.ref(`autoJobSources/${sourceId}`).get();
-      if (!snapshot.exists()) {
-        return res.status(404).json({ ok: false, error: "Source not found" });
-      }
-      source = normalizeSource(sourceId, snapshot.val() || {});
-    } else {
-      source = sourcePayloadFromRequest(req.body?.source || {});
-    }
-    const result = await testAutoJobSource(source);
-    const updateData = {
-      lastTestedAt: result.checkedAt,
-      lastTestStatus: result.ok ? "success" : "error",
-      lastTestMessage: result.message,
-      lastTestError: result.error || "",
-      lastTestFoundCount: result.foundCount || 0,
-      updatedAt: nowStamp()
-    };
-    if (sourceId) {
-      await db.ref(`autoJobSources/${sourceId}`).update(updateData);
-    }
-    await logAutoJob(db, {
-      level: result.ok ? "success" : "error",
-      sourceId: sourceId || "",
-      sourceName: source.name || "",
-      message: `${source.name || "Source"} test: ${result.message}`
-    });
-    return res.json({ ok: true, test: result });
-  } catch (err) {
-    return res.status(err.statusCode || 500).json({ ok: false, error: err.message });
-  }
+app.post("/admin/auto-job-checker/source/test", async (_req, res) => {
+  return res.status(410).json({ ok: false, disabled: true, error: "Automatic source testing has been removed. Use Manual Job Maker." });
 });
 
-app.post("/admin/auto-job-checker/sources/seed", async (req, res) => {
-  try {
-    const { db } = await requireAdmin(req);
-    const requestedKind = req.body?.sourceKind || req.body?.kind;
-    const seedSources = requestedKind
-      ? DEFAULT_AUTO_JOB_SOURCES.filter((source) => source.sourceKind === normalizeSourceKind(requestedKind))
-      : DEFAULT_AUTO_JOB_SOURCES;
-    const snapshot = await db.ref("autoJobSources").get();
-    const existingByUrl = new Map();
-    if (snapshot.exists()) {
-      snapshot.forEach((child) => {
-        const source = child.val() || {};
-        const url = extractHttpUrl(source.url || "").replace(/\/+$/, "").toLowerCase();
-        if (url) existingByUrl.set(url, child.key);
-      });
-    }
-
-    let added = 0;
-    let updated = 0;
-    const now = nowStamp();
-    for (const source of seedSources) {
-      const key = source.url.replace(/\/+$/, "").toLowerCase();
-      const existingId = existingByUrl.get(key);
-      const { id, ...payload } = source;
-      if (existingId) {
-        await db.ref(`autoJobSources/${existingId}`).update({ ...payload, updatedAt:now });
-        updated++;
-      } else {
-        await db.ref(`autoJobSources/${id}`).set({ ...payload, createdAt:now, updatedAt:now });
-        added++;
-      }
-    }
-
-    return res.json({ ok: true, added, updated, total: seedSources.length });
-  } catch (err) {
-    return res.status(err.statusCode || 500).json({ ok: false, error: err.message });
-  }
+app.post("/admin/auto-job-checker/sources/seed", async (_req, res) => {
+  return res.status(410).json({ ok: false, disabled: true, error: "Default source seeding has been removed. Use Manual Job Maker." });
 });
 
 app.post("/admin/auto-job-checker/draft/save", async (req, res) => {
