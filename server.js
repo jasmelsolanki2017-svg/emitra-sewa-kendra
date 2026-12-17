@@ -2391,7 +2391,7 @@ const inferQuickPostTarget = (title = "", body = "") => {
 };
 
 const extractQuickPostDepartment = (source = "") => {
-  const text = cleanQuickPostSection(source, 9000);
+  const text = cleanQuickPostSection(source, 12000);
   const patterns = [
     /board\s+of\s+school\s+education\s*,?\s*haryana\s*\(?\s*bseh\s*\)?/i,
     /board\s+of\s+secondary\s+education\s*,?\s*haryana\s*\(?\s*bseh\s*\)?/i,
@@ -2400,6 +2400,9 @@ const extractQuickPostDepartment = (source = "") => {
   for (const pattern of patterns) {
     const match = text.match(pattern);
     if (match) return cleanQuickPostField(match[0]).slice(0, 150);
+  }
+  if (/railway|\br\.?r\.?b\.?s?\b|central(?:i|i)sed\s+employment\s+notice|\bCEN\s*(?:No\.?\s*)?\d{1,2}\s*\/\s*20\d{2}/i.test(text)) {
+    return "Railway Recruitment Boards (RRBs), Ministry of Railways";
   }
   return "";
 };
@@ -2414,8 +2417,26 @@ const extractQuickPostTitle = (source = "") => {
     const match = text.match(pattern);
     if (match?.[1]) return cleanQuickPostField(match[1]).slice(0, 115);
   }
-  const line = findFirstMatchLine(text, [/\b(?:recruitment|vacancy)\b.{0,100}/i, /.{0,100}\b(?:recruitment|vacancy)\b/i, /भर्ती.{0,100}/i]);
+  const line = findFirstMatchLine(text, [
+    /station\s+master.{0,90}/i,
+    /recruitment\s+of.{0,130}/i,
+    /level[- ]?1.{0,100}recruitment/i,
+    /\bCEN\s*(?:No\.?\s*)?\d{1,2}\s*\/\s*20\d{2}\b/i,
+    /\b(?:recruitment|vacancy)\b.{0,100}/i,
+    /.{0,100}\b(?:recruitment|vacancy)\b/i,
+    /भर्ती.{0,100}/i
+  ]);
   return cleanQuickPostField(line).slice(0, 115);
+};
+
+const extractQuickPostSourceNameTitle = (sourceName = "") => {
+  const match = String(sourceName || "").match(/(?:Uploaded PDF:\s*)?([^/\\?#]+\.pdf)/i);
+  if (!match) return "";
+  let name = decodeURIComponent(match[1]).replace(/\.pdf$/i, "");
+  name = name.replace(/[_-]+/g, " ").replace(/\b(?:notification|notice|advertisement|pdf|dated?)\b/gi, " ")
+    .replace(/\b(?:19|20)\d{2}\b/g, " ").replace(/\b\d{6,}\b/g, " ").replace(/\s+/g, " ").trim();
+  if (!name || name.length < 4) return "";
+  return (name.replace(/\b[a-z]/g, (letter) => letter.toUpperCase()) + " Notification").slice(0, 115);
 };
 
 const rewriteQuickPostDraft = async ({ url = "", pageText = "", prompt = "" } = {}) => {
@@ -2429,7 +2450,7 @@ const rewriteQuickPostDraft = async ({ url = "", pageText = "", prompt = "" } = 
     BILINGUAL_PROMPT_INSTRUCTION,
     "Output sirf valid JSON do. Markdown/code fence/explanation mat do.",
     "JSON keys: title, department, totalPosts, importantDates, applicationFeeManual, qualification, shortInfo, pageContent, postTarget, metaDescription, ageLimit, vacancyDetails, selectionProcess, howToApply, officialNotification, officialWebsite, applyOnline, lastApplyDate, jobDecision, decisionReason, applicationStatus, officialSourceVerified.",
-    "STRICT FIELD LIMITS: title sirf ek clean job/exam title ho, maximum 115 characters. shortInfo sirf 2-3 concise Hindi sentences ho, maximum 450 characters. pageContent me detailed useful notice rakho. Navigation, menu, footer, ads, copyright ya website text ko title/shortInfo/department/qualification/importantDates me kabhi mat daalo.",
+    "STRICT FIELD LIMITS: title sirf ek clean job/exam title ho, maximum 115 characters. CEN/Centralised Employment Notice number ko title me ek hi baar rakho; repeated OCR header fragments, page number aur filename noise hatao. shortInfo sirf 2-3 concise Hindi sentences ho, maximum 450 characters. pageContent me detailed useful notice rakho. Navigation, menu, footer, ads, copyright ya website text ko title/shortInfo/department/qualification/importantDates me kabhi mat daalo.",
     "Primary title ke aadhar par postTarget chuno. Footer, sidebar, related links ya purane Answer Key link ko category decide karne ke liye use mat karo. HTET/CTET/TET/Eligibility Test/Online Form ko latestJob rakho; answerKey sirf tab jab main title khud Answer Key ho.",
     "Department me sirf actual board/department ka naam. Qualification me sirf eligibility/education requirements. importantDates me sirf actual date entries. Relevant text na mile to blank rakho.",
     "shortInfo concise ho; pageContent se navigation/footer/ads/copyright/irrelevant FAQs hatao. whatsappPostText bhi concise ho, poora source kabhi nahi.",
@@ -2454,9 +2475,12 @@ const rewriteQuickPostDraft = async ({ url = "", pageText = "", prompt = "" } = 
   } catch (err) {
     ai = { provider: "local", model: "", text: "", error: err.message };
   }
-  const sourceTitle = extractQuickPostTitle(pageText);
+  const sourceTitle = extractQuickPostTitle(pageText) || extractQuickPostSourceNameTitle(url);
   const aiTitle = cleanQuickPostField(parsed.title || "");
-  const titleLooksContaminated = !aiTitle || aiTitle.length > 125 || /skip to content|menu home|short information|post date|www\.|\.com/i.test(aiTitle);
+  const repeatedCenHeader = (aiTitle.match(/central(?:i|i)sed\s+employment\s+notice/gi) || []).length > 1;
+  const titleLooksContaminated = !aiTitle || aiTitle.length > 125 || repeatedCenHeader
+    || /skip to content|menu home|short information|post date|www\.|\.com/i.test(aiTitle)
+    || (/central(?:i|i)sed\s+employment\s+notice/i.test(aiTitle) && aiTitle.length > 75 && !/station master|recruitment of/i.test(aiTitle));
   const safeTitle = (titleLooksContaminated ? sourceTitle : aiTitle).slice(0, 115) || cleanQuickPostField(fallback.title).slice(0, 115) || "Job Update";
   const aiShortInfo = cleanQuickPostField(parsed.shortInfo || "");
   const safeShortInfo = !quickPostFieldLooksContaminated(aiShortInfo) && aiShortInfo.length >= 25
@@ -2464,7 +2488,7 @@ const rewriteQuickPostDraft = async ({ url = "", pageText = "", prompt = "" } = 
     : [safeTitle, parsed.lastApplyDate ? `आवेदन की अंतिम तिथि: ${cleanQuickPostField(parsed.lastApplyDate)}.` : ""].filter(Boolean).join(" ").slice(0, 450);
   const safeDepartment = !quickPostFieldLooksContaminated(parsed.department) && cleanQuickPostField(parsed.department).length <= 150
     ? cleanQuickPostField(parsed.department)
-    : extractQuickPostDepartment(pageText);
+    : extractQuickPostDepartment(`${pageText}\n${url}`);
   const safeQualification = quickPostFieldLooksContaminated(parsed.qualification) ? "" : cleanQuickPostSection(parsed.qualification, 900);
   const safeDates = quickPostFieldLooksContaminated(parsed.importantDates) ? "" : cleanQuickPostSection(parsed.importantDates, 1200);
   const safePageContent = cleanQuickPostSection(parsed.pageContent || fallback.pageContent || pageText, 9000);
