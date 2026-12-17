@@ -149,11 +149,13 @@
       <div class="quick-pane active" id="quickPaneSingle">
         <div class="form-grid">
           <input class="wide" id="quickSingleUrl" type="url" placeholder="Official recruitment page URL ya direct PDF link">
+          <label class="wide" for="quickSinglePdf" style="font-weight:800;">Ya computer se PDF upload karein (maximum 20MB)</label>
+          <input class="wide" id="quickSinglePdf" type="file" accept="application/pdf,.pdf">
         </div>
         <div class="buttons">
           <button type="button" class="publish" onclick="quickRewriteSingle()">Read Link / PDF & Create Draft</button>
         </div>
-        <div class="status" id="quickSingleStatus">Sirf official recruitment notification ya official PDF ka link dein. Expired/irrelevant posts ko publish na karein; draft pehle check karein.</div>
+        <div class="status" id="quickSingleStatus">Official recruitment ka link paste karein ya PDF upload karein. Dono me se ek hi dein. Draft check karne ke baad hi publish karein.</div>
       </div>
       <div class="quick-pane" id="quickPaneSettings">
         <div class="health-grid" id="quickAiStatus"></div>
@@ -569,13 +571,31 @@
     };
     window.quickRewriteSingle=async()=>{
       if(!adminAllowed){alert("Admin verify nahi hua.");return}
+      const pdfInput=$("quickSinglePdf");
+      const selectedPdf=pdfInput?.files?.[0]||null;
+      const sourceUrl=getValue("quickSingleUrl");
+      if(selectedPdf&&sourceUrl){$("quickSingleStatus").innerText="Link aur PDF dono select hain. Ek hi option rakhein.";return}
+      if(!selectedPdf&&!sourceUrl){$("quickSingleStatus").innerText="Official link paste karein ya PDF file select karein.";return}
       try{
-        $("quickSingleStatus").innerText="Source fetch + rewrite ho raha hai...";
-        const result=await callAdminApi("/api/quick-post/rewrite-single",{url:getValue("quickSingleUrl"),prompt:quickPrompt(),...getAiRequestOptions()});
+        $("quickSingleStatus").innerText=selectedPdf?"PDF upload + read ho rahi hai...":"Official link read + rewrite ho raha hai...";
+        let result;
+        if(selectedPdf){
+          const user=auth.currentUser;
+          if(!user)throw new Error("Admin login missing");
+          const token=await user.getIdToken();
+          const formData=new FormData();
+          formData.append("pdf",selectedPdf);
+          formData.append("prompt",quickPrompt());
+          const response=await fetch(adminApiUrl("/api/quick-post/rewrite-upload"),{method:"POST",headers:{"Authorization":"Bearer "+token},body:formData});
+          result=await response.json().catch(()=>({}));
+          if(!response.ok||result.ok===false)throw new Error(result.error||`PDF upload failed (${response.status})`);
+        }else{
+          result=await callAdminApi("/api/quick-post/rewrite-single",{url:sourceUrl,prompt:quickPrompt(),...getAiRequestOptions()});
+        }
         await loadServerState().catch(()=>{});
-        $("quickSingleStatus").innerText=result.reason==="not_eligible"?`Is notice ki job post nahi banayi: ${result.decisionReason||"Yeh recruitment post ke liye eligible nahi hai."}`:result.skipped?`Duplicate skip: ${result.reason||"already exists"}`:`Draft ready: ${result.draft?.title||result.title||result.draftId}. Ab Job Drafts & Review me kholkar check karein.`;
+        $("quickSingleStatus").innerText=result.reason==="not_eligible"?`Is notice ki job post nahi banayi: ${result.decisionReason||"Yeh recruitment post ke liye eligible nahi hai."}`:result.skipped?`Skip: ${result.reason||"already exists"}`:`Draft ready: ${result.draft?.title||result.title||result.draftId}. Job Drafts & Review me kholkar check karein.`;
       }catch(error){
-        $("quickSingleStatus").innerText="Rewrite error: "+error.message;
+        $("quickSingleStatus").innerText="Draft error: "+error.message;
       }
     };
     const loadAiProviderSettings=async()=>{
