@@ -105,15 +105,17 @@
   <style id="manual-job-maker-cleanup">
     .quick-tabs,#quickPaneBatch,#quickPaneSettings,.stats,
     section.panel:has(#sourceList),section.panel:has(#scrapedSourceList),
-    section.panel:has(#logList) { display:none !important; }
+    section.panel:has(#logList),
+    #checkerFetchLimit,#checkerPageLimit,#aiProviderSelect,
+    button[onclick="runCheckerNow()"],button[onclick="saveAiProviderSettings()"] { display:none !important; }
     #quickPaneSingle { display:block !important; }
   </style>
 </head>
 <body>
-  <div class="topbar"><div>Auto Job Checker</div><div id="liveTime">Loading...</div></div>
+  <div class="topbar"><div>Manual Job Maker</div><div id="liveTime">Loading...</div></div>
   <header>
-    <h1>Auto Job Crawler</h1>
-    <p>Official websites check karke naye notice/PDF ko approval draft me ready karein.</p>
+    <h1>Manual Job Maker</h1>
+    <p>Official recruitment ka page link ya PDF dein. System draft banayega; aap details check karke publish kar sakte hain.</p>
   </header>
   <nav>
     <a href="dashboard.html">Dashboard</a>
@@ -181,7 +183,7 @@
     </section>
 
     <section class="panel">
-      <h2>Checker Server</h2>
+      <h2>Server Connection</h2>
       <div class="form-grid">
         <input class="wide" type="url" id="adminServerUrl" placeholder="Render Server URL jaise https://your-app.onrender.com">
         <input type="number" id="checkerFetchLimit" min="1" max="120" value="12" placeholder="Max new drafts per run">
@@ -201,7 +203,7 @@
         <button type="button" onclick="downloadBackup()">Backup Data</button>
         <button type="button" onclick="runGitSafetyCheck()">Git Safety Check</button>
       </div>
-      <div class="status" id="checkerStatus">Server URL blank ho to local server route use hoga.</div>
+      <div class="status" id="checkerStatus">Render server connection aur backup status yahan check karein.</div>
       <div class="status" id="aiProviderStatus" style="display:none;"></div>
       <div class="health-grid" id="serverHealth" style="margin-top:10px;"></div>
       <div class="result-box" id="workflowResult">Server status, backup aur safety result yahan show hoga.</div>
@@ -314,7 +316,7 @@
         <button type="button" class="delete" onclick="rejectDraft()">Reject Draft</button>
         <button type="button" class="delete" onclick="deleteDraft()">Delete Draft</button>
       </div>
-      <div class="status" id="draftStatus">Draft select karein ya checker run karein.</div>
+      <div class="status" id="draftStatus">Official link/PDF se draft banayein, phir details verify karein.</div>
       <div class="bulk-bar">
         <button type="button" onclick="selectVisibleDrafts(true)">Select Visible</button>
         <button type="button" onclick="selectVisibleDrafts(false)">Clear Selection</button>
@@ -571,7 +573,7 @@
         $("quickSingleStatus").innerText="Source fetch + rewrite ho raha hai...";
         const result=await callAdminApi("/api/quick-post/rewrite-single",{url:getValue("quickSingleUrl"),prompt:quickPrompt(),...getAiRequestOptions()});
         await loadServerState().catch(()=>{});
-        $("quickSingleStatus").innerText=result.skipped?`Duplicate skip: ${result.reason||"already exists"}`:`Draft ready: ${result.draft?.title||result.title||result.draftId}`;
+        $("quickSingleStatus").innerText=result.skipped?`Duplicate skip: ${result.reason||"already exists"}`:`Draft ready: ${result.draft?.title||result.title||result.draftId}. Ab Job Drafts & Review me kholkar check karein.`;
       }catch(error){
         $("quickSingleStatus").innerText="Rewrite error: "+error.message;
       }
