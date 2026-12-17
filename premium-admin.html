@@ -100,7 +100,7 @@
     </div>
   </header>
   <main class="premium-shell">
-    <section class="admin-panel"><h2 id="accessTitle">Admin Access Checking...</h2><p id="adminEmailText">Please wait...</p></section>
+    <section class="admin-panel" hidden><h2 id="accessTitle"></h2><p id="adminEmailText"></p></section>
     <section class="admin-panel">
       <h2>Premium JSON Publisher</h2>
       <div class="admin-grid">
@@ -269,7 +269,7 @@
     window.loadSamplePremiumPost=()=>{editingPremiumSlug="";currentPreviewData=null;syncManualPremiumTitle(samplePremiumPost);jsonInput.value=JSON.stringify(samplePremiumPost,null,2);articleContentInput.value="";setPremiumPostTarget(samplePremiumPost.postTarget||"latestJob");publicLink.hidden=true;previewBox.innerHTML='<div class="message">Preview yahan show hoga.</div>';setStatus("Sample premium JSON load ho gaya. Ye nayi post create karega.","success")};
     window.parsePremiumJSON=parsePremiumJSON;window.validatePremiumPost=validatePremiumPost;window.generateSlug=generateSlug;window.savePremiumPost=savePremiumPost;window.renderPremiumPost=renderPremiumPost;window.renderCard=renderCard;
     onValue(ref(db,"premiumPosts"),(snapshot)=>{premiumRows=[];premiumCache={};if(snapshot.exists()){snapshot.forEach((child)=>{const data=child.val()||{};const slug=String(data.slug||child.key||"").trim();if(!slug)return;const post={...data,slug,postTarget:normalizePostTarget(data.postTarget)};premiumCache[slug]=post;premiumRows.push({slug,data:post})});sortPremiumRows(premiumRows)}renderPremiumPosts()},(error)=>{premiumPostsList.innerHTML=`<div class="empty">Premium posts load nahi hui: ${escapeHTML(error.message)}</div>`});
-    onAuthStateChanged(auth,(user)=>{if(user&&user.email===adminEmail){adminAllowed=true;accessTitle.innerText="Admin Access Verified";adminEmailText.innerText=user.email}else{location.replace("index.html")}});
+    onAuthStateChanged(auth,(user)=>{if(user&&user.email===adminEmail){adminAllowed=true;accessTitle.innerText="Admin Access Verified";adminEmailText.innerText=""}else{location.replace("index.html")}});
     window.logoutUser=async()=>{adminAllowed=false;localStorage.removeItem("loginTime");try{await signOut(auth)}catch(error){console.warn("Admin logout failed",error)}location.replace("index.html")};
     jsonInput.value="";
     premiumTitleInput.value="";
