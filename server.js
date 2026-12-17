@@ -6087,6 +6087,19 @@ const saveQuickPostDraft = async (db, draft = {}) => {
   return { ok: true, skipped: false, draftId: duplicateId, title: draft.title || "" };
 };
 
+const fetchQuickPostSourceText = async (url) => {
+  const page = await fetchText(url, 30000);
+  const isPdf = /\\.pdf(?:$|[?#])/i.test(url) || /application\\/pdf/i.test(page.contentType || "");
+  let sourceText = isPdf ? await fetchPdfText(url, 35000) : decodeHtml(page.text || "");
+  sourceText = String(sourceText || "").replace(/[ \\t]+/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();
+  if (sourceText.length < 120) {
+    throw new Error(isPdf
+      ? "PDF se text extract nahi hua. Text-selectable official PDF URL dein; blank draft save nahi kiya gaya."
+      : "Official page se readable text nahi mila (page JavaScript/login protected ho sakta hai). Notification PDF ka direct URL dein; blank draft save nahi kiya gaya.");
+  }
+  return sourceText.slice(0, 18000);
+};
+
 app.post("/api/quick-post/rewrite-single", async (req, res) => {
   try {
     const { db } = await requireAdmin(req);
