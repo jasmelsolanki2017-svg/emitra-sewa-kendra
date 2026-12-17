@@ -1458,7 +1458,7 @@
         loadServerState().catch((error)=>showPermissionHelp("sources",error));
         return;
       }
-      onValue(ref(db,"autoJobSources"),(snapshot)=>{sourcesCache=snapshot.val()||{};renderSources()},(error)=>showPermissionHelp("sources",error));
+      sourcesCache={};
       onValue(ref(db,"autoJobDrafts"),(snapshot)=>{draftsCache=snapshot.val()||{};renderDrafts()},(error)=>showPermissionHelp("drafts",error));
       onValue(ref(db,"autoJobLogs"),(snapshot)=>renderLogs(snapshot.val()||{}),(error)=>showPermissionHelp("logs",error));
       onValue(ref(db,"autoJobCheckerStatus"),(snapshot)=>renderCheckerSummary(snapshot.val()||{}),(error)=>showPermissionHelp("logs",error));
