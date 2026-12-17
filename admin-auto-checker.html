@@ -109,6 +109,32 @@
     #checkerFetchLimit,#checkerPageLimit,#aiProviderSelect,
     button[onclick="runCheckerNow()"],button[onclick="saveAiProviderSettings()"] { display:none !important; }
     #quickPaneSingle { display:block !important; }
+
+    /* Simple one-screen Manual Job Maker */
+    .quick-post-fab{display:none!important}
+    .modal-backdrop{display:block!important;position:static!important;inset:auto!important;background:transparent!important;z-index:auto!important;padding:12px 3% 0!important}
+    .quick-modal{width:min(900px,100%)!important;max-height:none!important;overflow:visible!important;margin:0 auto!important;box-shadow:0 4px 16px rgba(0,0,0,.08)!important}
+    .quick-modal-head{padding:12px 14px!important}
+    .quick-modal-head button,.quick-tabs,#quickPaneBatch,#quickPaneSettings{display:none!important}
+    .quick-pane#quickPaneSingle{display:block!important;padding:14px!important}
+    #quickPaneSingle .form-grid{grid-template-columns:1fr!important;gap:10px!important}
+    #quickSingleUrl{font-size:15px!important;padding:13px!important}
+    #quickSinglePdf{padding:10px!important;background:#f7fbff}
+    #quickPaneSingle .buttons button{font-size:14px!important;padding:12px 16px!important}
+    #quickSingleStatus{font-size:13px!important;line-height:1.5}
+    section.panel:has(#draftList)>.form-grid{display:none!important}
+    section.panel:has(#draftList)>.buttons button:not([onclick="previewDraft()"]):not([onclick="publishDraft()"]){display:none!important}
+    section.panel:has(#draftList)>.buttons button{padding:11px 16px!important;font-size:13px!important}
+    section.panel:has(#draftList)>.bulk-bar{display:none!important}
+    section.panel:has(#draftList) h2{margin-bottom:5px}
+    section.panel:has(#draftList)>.status{margin:8px 0}
+    section.panel:has(#draftList)>.buttons button[onclick="previewDraft()"]{background:#0057a8}
+    section.panel:has(#draftList)>.buttons button[onclick="publishDraft()"]{background:#138a36}
+    section.panel:has(#adminServerUrl) .form-grid input:not(#adminServerUrl),
+    section.panel:has(#adminServerUrl) .form-grid select{display:none!important}
+    section.panel:has(#adminServerUrl) .buttons button:not([onclick="saveAdminServerUrl()"]):not([onclick="checkServerStatus()"]){display:none!important}
+    section.panel:has(#adminServerUrl) h2{font-size:14px}
+    section.panel:has(#adminServerUrl) #checkerStatus{font-size:11px}
   </style>
 </head>
 <body>
@@ -148,14 +174,14 @@
       </div>
       <div class="quick-pane active" id="quickPaneSingle">
         <div class="form-grid">
-          <input class="wide" id="quickSingleUrl" type="url" placeholder="Official recruitment page URL ya direct PDF link">
-          <label class="wide" for="quickSinglePdf" style="font-weight:800;">Ya computer se PDF upload karein (maximum 20MB)</label>
+          <input class="wide" id="quickSingleUrl" type="url" placeholder="सरकारी भर्ती का लिंक यहाँ पेस्ट करें">
+          <label class="wide" for="quickSinglePdf" style="font-weight:800;">या PDF फाइल अपलोड करें (अधिकतम 20MB)</label>
           <input class="wide" id="quickSinglePdf" type="file" accept="application/pdf,.pdf">
         </div>
         <div class="buttons">
-          <button type="button" class="publish" onclick="quickRewriteSingle()">Read Link / PDF & Create Draft</button>
+          <button type="button" class="publish" onclick="quickRewriteSingle()">AI से पोस्ट तैयार करें</button>
         </div>
-        <div class="status" id="quickSingleStatus">Official recruitment ka link paste karein ya PDF upload karein. Dono me se ek hi dein. Draft check karne ke baad hi publish karein.</div>
+        <div class="status" id="quickSingleStatus">ऊपर सरकारी लिंक डालें या PDF चुनें। AI पोस्ट तैयार करेगा। फिर नीचे Preview देखकर Publish करें।</div>
       </div>
       <div class="quick-pane" id="quickPaneSettings">
         <div class="health-grid" id="quickAiStatus"></div>
@@ -593,7 +619,14 @@
           result=await callAdminApi("/api/quick-post/rewrite-single",{url:sourceUrl,prompt:quickPrompt(),...getAiRequestOptions()});
         }
         await loadServerState().catch(()=>{});
-        $("quickSingleStatus").innerText=result.reason==="not_eligible"?`Is notice ki job post nahi banayi: ${result.decisionReason||"Yeh recruitment post ke liye eligible nahi hai."}`:result.skipped?`Skip: ${result.reason||"already exists"}`:`Draft ready: ${result.draft?.title||result.title||result.draftId}. Job Drafts & Review me kholkar check karein.`;
+        if(result.draftId){
+          const readyDraft=result.draft||draftsCache[result.draftId]||{};
+          if(result.draft)draftsCache[result.draftId]=result.draft;
+          if(readyDraft&&Object.keys(readyDraft).length)fillDraftForm(result.draftId,readyDraft);
+          else if(draftsCache[result.draftId])fillDraftForm(result.draftId,draftsCache[result.draftId]);
+          document.querySelector("section.panel:has(#draftList)")?.scrollIntoView({behavior:"smooth",block:"start"});
+        }
+        $("quickSingleStatus").innerText=result.reason==="not_eligible"?`Is notice ki post nahi bani: ${result.decisionReason||"Yeh notice eligible nahi hai."}`:result.skipped?`Yeh post pehle se maujood hai: ${result.reason||"already exists"}`:`Draft taiyar hai: ${result.draft?.title||result.title||"Nayi post"}. Neeche Preview dekhein, phir Publish karein.`;
       }catch(error){
         $("quickSingleStatus").innerText="Draft error: "+error.message;
       }
