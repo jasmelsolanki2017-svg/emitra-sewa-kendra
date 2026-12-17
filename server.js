@@ -6598,31 +6598,22 @@ app.post("/admin/delete-member", async (req, res) => {
   }
 });
 
-app.post("/admin/auto-job-checker/run", async (req, res) => {
-  try {
-    await requireAdmin(req);
-    const result = await runAutoJobChecker({ ...(req.body || {}), manual: true });
-    return res.json(result);
-  } catch (err) {
-    return res.status(err.statusCode || 500).json({ ok: false, error: err.message });
-  }
+app.post("/admin/auto-job-checker/run", async (_req, res) => {
+  return res.status(410).json({ ok: false, disabled: true, error: "Automatic job discovery is disabled. Use Manual Job Maker with an official link or PDF." });
 });
 
 app.post("/admin/auto-job-checker/state", async (req, res) => {
   try {
     const { db } = await requireAdmin(req);
-    const [sources, drafts, logs, status] = await Promise.all([
-      db.ref("autoJobSources").get(),
+    const [drafts, logs] = await Promise.all([
       db.ref("autoJobDrafts").get(),
-      db.ref("autoJobLogs").get(),
-      db.ref("autoJobCheckerStatus").get()
+      db.ref("autoJobLogs").get()
     ]);
     return res.json({
       ok: true,
-      sources: snapshotValue(sources),
-      drafts: filterAutoJobDraftsAfterCutoff(snapshotValue(drafts)),
+      drafts: snapshotValue(drafts),
       logs: snapshotValue(logs),
-      checkerStatus: snapshotValue(status)
+      checkerStatus: {}
     });
   } catch (err) {
     return res.status(err.statusCode || 500).json({ ok: false, error: err.message });
@@ -7112,14 +7103,8 @@ const runCronDailyCurrentAffairs = async (req, res) => {
   });
 };
 
-const runCronAutoJobChecker = async (req, res) => {
-  try {
-    requireCronSecret(req);
-    const result = await runAutoJobChecker({ scheduled: true });
-    return res.json(result);
-  } catch (err) {
-    return res.status(err.statusCode || 500).json({ ok: false, error: err.message });
-  }
+const runCronAutoJobChecker = async (_req, res) => {
+  return res.status(410).json({ ok: false, disabled: true, error: "Automatic job discovery has been removed. Submit a specific official job link or PDF manually." });
 };
 
 app.get("/cron/daily-current-affairs", runCronDailyCurrentAffairs);
