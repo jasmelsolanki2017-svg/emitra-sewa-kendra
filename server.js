@@ -173,8 +173,8 @@ const GITHUB_REPOSITORY = String(process.env.GITHUB_REPOSITORY || process.env.SE
 const GITHUB_DISPATCH_EVENT = String(process.env.SEO_GITHUB_DISPATCH_EVENT || "seo-posts-update").trim();
 const DAILY_CURRENT_AFFAIRS_AUTO_ENABLED = false;
 const DEFAULT_MEMBER_PASSWORD = "User@123";
-const CHECKER_INTERVAL_MS = Number(process.env.AUTO_JOB_CHECKER_INTERVAL_MS || 30 * 60 * 1000);
-const CHECKER_CRON = String(process.env.AUTO_JOB_CHECKER_CRON || "*/30 * * * *").trim();
+const CHECKER_INTERVAL_MS = Number(process.env.AUTO_JOB_CHECKER_INTERVAL_MS || 0);
+const CHECKER_CRON = String(process.env.AUTO_JOB_CHECKER_CRON || "").trim();
 const BACKUP_INTERVAL_MS = Number(process.env.AUTO_BACKUP_INTERVAL_MS || 24 * 60 * 60 * 1000);
 const execFileAsync = promisify(execFile);
 let adminDb = null;
@@ -6109,8 +6109,8 @@ app.post("/api/quick-post/rewrite-single", async (req, res) => {
     if (await noticeAlreadyProcessed(db, existingSeed)) {
       return res.json({ ok: true, skipped: true, reason: "duplicate", draftId: autoJobUrlCacheKey(url) });
     }
-    const page = await fetchText(url, 24000);
-    const draft = await rewriteQuickPostDraft({ url, pageText: page.text, prompt: req.body?.prompt || "" });
+    const sourceText = await fetchQuickPostSourceText(url);
+    const draft = await rewriteQuickPostDraft({ url, pageText: sourceText, prompt: req.body?.prompt || "" });
     const saved = await saveQuickPostDraft(db, draft);
     await logAutoJob(db, { level: saved.skipped ? "info" : "success", sourceName: "Quick Post", message: saved.skipped ? `Quick Post duplicate skipped: ${url}` : `Quick Post draft saved: ${draft.title}` });
     return res.json({ ok: true, ...saved, draft });
@@ -6132,8 +6132,8 @@ const runQuickPostBatch = async ({ batchId, db, links = [], prompt = "", delaySe
         item.status = "skipped";
         item.message = "Duplicate URL/title";
       } else {
-        const page = await fetchText(url, 24000);
-        const draft = await rewriteQuickPostDraft({ url, pageText: page.text, prompt });
+        const sourceText = await fetchQuickPostSourceText(url);
+        const draft = await rewriteQuickPostDraft({ url, pageText: sourceText, prompt });
         const saved = await saveQuickPostDraft(db, { ...draft, title: draft.title || item.title });
         item.status = saved.skipped ? "skipped" : "done";
         item.draftId = saved.draftId || "";
