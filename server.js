@@ -2351,10 +2351,58 @@ const upsertDailyCurrentAffairs = async (db, options = {}) => {
 };
 
 const cleanQuickPostField = (value = "") => String(value || "")
+  .replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>/gi, " ")
   .replace(/<[^>]*>/g, " ")
-  .replace(/(?:skip to content|skip to main content|menu home|home latest job|join our telegram|follow us|share this|advertisement|read more|subscribe now)/gi, " ")
-  .replace(/\s+/g, " ")
+  .replace(/(?:skip to content|skip to main content|menu home|home latest job|join our telegram|follow us|share this|advertisement|read more|subscribe now|about us|contact us|privacy policy|disclaimer|copyright|all rights reserved|sarkari result)/gi, " ")
+  .replace(/\\s+/g, " ")
   .trim();
+
+const cleanQuickPostSection = (value = "", maxLength = 5000) => {
+  const raw = String(value || "").replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>/gi, " ");
+  const lines = raw.split(/\\r?\\n/)
+    .map((line) => cleanQuickPostField(line))
+    .filter((line) => line && !/^(skip to content|menu|home|latest jobs?|admit cards?|results?|answer keys?|syllabus|about us|contact us|privacy policy|disclaimer|advertisement|subscribe|follow us|join our telegram|sarkari ?result|copyright)/i.test(line))
+    .filter((line) => !/^(www\\.|https?:\\/\\/|©|all rights reserved)/i.test(line));
+  const unique = [];
+  const seen = new Set();
+  for (const line of lines) {
+    const key = line.toLowerCase();
+    if (!seen.has(key)) { seen.add(key); unique.push(line); }
+  }
+  return unique.join("\\n").slice(0, maxLength).trim();
+};
+
+const quickPostFieldLooksContaminated = (value = "") => {
+  const text = cleanQuickPostField(value);
+  return !text || text.length > 1200 || /skip to content|menu home|latest job|admit card|about us|contact us|privacy policy|disclaimer|copyright|sarkari ?result|join our telegram|follow us|advertisement|www\\.|\\.com\\b/i.test(text);
+};
+
+const inferQuickPostTarget = (title = "", body = "") => {
+  const primary = cleanQuickPostField(title).toLowerCase();
+  if (/answer\\s*key|उत्तर\\s*कुंजी/.test(primary)) return "answerKey";
+  if (/admit\\s*card|hall\\s*ticket/.test(primary)) return "admitCard";
+  if (/result|परिणाम|रिजल्ट/.test(primary)) return "result";
+  if (/syllabus|पाठ्यक्रम/.test(primary)) return "syllabus";
+  if (/admission|प्रवेश/.test(primary)) return "admission";
+  if (/current\\s*affairs|करंट अफेयर्स/.test(primary)) return "currentAffairs";
+  if (/notification|सूचना|विज्ञप्ति/.test(primary) && !/online\\s*form|eligibility\\s*test|\\btet\\b|application\\s*form/.test(primary)) return "notification";
+  if (!primary || /job update|latest update|government update/.test(primary)) return detectPostTarget(title, "", cleanQuickPostSection(body, 3500));
+  return "latestJob";
+};
+
+const extractQuickPostDepartment = (source = "") => {
+  const text = cleanQuickPostSection(source, 9000);
+  const patterns = [
+    /board\\s+of\\s+school\\s+education\\s*,?\\s*haryana\\s*\\(?\\s*bseh\\s*\\)?/i,
+    /board\\s+of\\s+secondary\\s+education\\s*,?\\s*haryana\\s*\\(?\\s*bseh\\s*\\)?/i,
+    /bseh\\s+haryana/i
+  ];
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match) return cleanQuickPostField(match[0]).slice(0, 150);
+  }
+  return "";
+};
 
 const extractQuickPostTitle = (source = "") => {
   const text = cleanQuickPostField(source);
@@ -2381,12 +2429,12 @@ const rewriteQuickPostDraft = async ({ url = "", pageText = "", prompt = "" } = 
     BILINGUAL_PROMPT_INSTRUCTION,
     "Output sirf valid JSON do. Markdown/code fence/explanation mat do.",
     "JSON keys: title, department, totalPosts, importantDates, applicationFeeManual, qualification, shortInfo, pageContent, postTarget, metaDescription, ageLimit, vacancyDetails, selectionProcess, howToApply, officialNotification, officialWebsite, applyOnline, lastApplyDate, jobDecision, decisionReason, applicationStatus, officialSourceVerified.",
-    "STRICT FIELD LIMITS: title sirf ek clean job/exam title ho, maximum 115 characters. shortInfo sirf 2-3 concise Hindi sentences ho, maximum 450 characters. pageContent me hi detailed article/sections rakho. Kabhi bhi poora source page, navigation, menu, footer, ads, ya copied webpage text title/shortInfo me mat daalo.",
-    "Title ko source ke Name Of Post / recruitment heading se banao; website ka naam, Skip to content, Menu, Home, Post Date, ya Apply Online title ka hissa nahi hone chahiye. shortInfo me recruitment ka saar, total posts aur important deadline (agar source me ho) hi likho.",
-    "Agar source page noisy/third-party ho, facts ko alag-alag fields me extract karo aur authenticity verify na ho to jobDecision=review rakho. Official source verified tabhi true ho jab source official government domain/notification ho.",
-    "Eligibility filter: publish candidate sirf sarkari/central/state department, public-sector bank/PSU, government board/commission/university ya officially authorized public recruitment ho. Private jobs, coaching ads, result/admit-card-only notices, news articles, duplicate notices, expired application windows aur unrelated pages ko jobDecision=skip mark karo. Agar dates unclear hon ya source authenticity confirm na ho to jobDecision=review mark karo.",
-    "Official proof: official notification PDF/page aur official apply website ke exact URLs do. Third-party page ho to usme diye official links verify karke hi fill karo. Link na mile to blank rakho aur review mark karo.",
-    "Facts invent mat karo. Total posts, dates, fee, age, qualification aur category-wise vacancy sirf source text se lo. Missing fee ko blank chhod sakte ho; missing critical facts ko blank chhodkar review mark karo. Application window close ho chuki ho to expired mark karo. Public-friendly Hindi article banao, copied wording avoid karo.",
+    "STRICT FIELD LIMITS: title sirf ek clean job/exam title ho, maximum 115 characters. shortInfo sirf 2-3 concise Hindi sentences ho, maximum 450 characters. pageContent me detailed useful notice rakho. Navigation, menu, footer, ads, copyright ya website text ko title/shortInfo/department/qualification/importantDates me kabhi mat daalo.",
+    "Primary title ke aadhar par postTarget chuno. Footer, sidebar, related links ya purane Answer Key link ko category decide karne ke liye use mat karo. HTET/CTET/TET/Eligibility Test/Online Form ko latestJob rakho; answerKey sirf tab jab main title khud Answer Key ho.",
+    "Department me sirf actual board/department ka naam. Qualification me sirf eligibility/education requirements. importantDates me sirf actual date entries. Relevant text na mile to blank rakho.",
+    "shortInfo concise ho; pageContent se navigation/footer/ads/copyright/irrelevant FAQs hatao. whatsappPostText bhi concise ho, poora source kabhi nahi.",
+    "Third-party portal ho to officialSourceVerified=false aur jobDecision=review rakho. Third-party page URL ko officialNotification ya officialWebsite mat banao. Official URL clearly diya ho aur official government/board domain ka ho tabhi official fields me do; warna blank rakho.",
+    "Facts invent mat karo. Exam/eligibility test me vacancy nahi hoti to totalPosts blank rakho. officialWebsite har post ke liye mandatory nahi. Missing facts blank rakho; copied wording avoid karo.",
     JSON.stringify({
       sourceUrl: url,
       content: String(pageText || "").slice(0, 12000)
@@ -2408,23 +2456,40 @@ const rewriteQuickPostDraft = async ({ url = "", pageText = "", prompt = "" } = 
   }
   const sourceTitle = extractQuickPostTitle(pageText);
   const aiTitle = cleanQuickPostField(parsed.title || "");
-  const titleLooksContaminated = !aiTitle || aiTitle.length > 125 || /skip to content|menu home|short information|post date|www\.|\.com/i.test(aiTitle);
-  const safeTitle = titleLooksContaminated ? (sourceTitle || cleanQuickPostField(fallback.title).slice(0, 115) || "Job Update") : aiTitle.slice(0, 115);
+  const titleLooksContaminated = !aiTitle || aiTitle.length > 125 || /skip to content|menu home|short information|post date|www\\.|\\.com/i.test(aiTitle);
+  const safeTitle = (titleLooksContaminated ? sourceTitle : aiTitle).slice(0, 115) || cleanQuickPostField(fallback.title).slice(0, 115) || "Job Update";
   const aiShortInfo = cleanQuickPostField(parsed.shortInfo || "");
-  const shortInfoLooksContaminated = aiShortInfo.length > 500 || /skip to content|menu home|latest job|admit card|about us|contact us|www\./i.test(aiShortInfo);
-  const safeShortInfo = !shortInfoLooksContaminated && aiShortInfo.length >= 35
+  const safeShortInfo = !quickPostFieldLooksContaminated(aiShortInfo) && aiShortInfo.length >= 25
     ? aiShortInfo.slice(0, 450)
-    : [safeTitle, parsed.totalPosts ? `कुल पद: ${cleanQuickPostField(parsed.totalPosts)}.` : "", parsed.lastApplyDate ? `आवेदन की अंतिम तिथि: ${cleanQuickPostField(parsed.lastApplyDate)}.` : ""].filter(Boolean).join(" ").slice(0, 450);
+    : [safeTitle, parsed.lastApplyDate ? `आवेदन की अंतिम तिथि: ${cleanQuickPostField(parsed.lastApplyDate)}.` : ""].filter(Boolean).join(" ").slice(0, 450);
+  const safeDepartment = !quickPostFieldLooksContaminated(parsed.department) && cleanQuickPostField(parsed.department).length <= 150
+    ? cleanQuickPostField(parsed.department)
+    : extractQuickPostDepartment(pageText);
+  const safeQualification = quickPostFieldLooksContaminated(parsed.qualification) ? "" : cleanQuickPostSection(parsed.qualification, 900);
+  const safeDates = quickPostFieldLooksContaminated(parsed.importantDates) ? "" : cleanQuickPostSection(parsed.importantDates, 1200);
+  const safePageContent = cleanQuickPostSection(parsed.pageContent || fallback.pageContent || pageText, 9000);
+  const inferredTarget = inferQuickPostTarget(safeTitle, pageText);
+  const parsedOfficialNotification = cleanQuickPostField(parsed.officialNotification || "");
+  const parsedOfficialWebsite = cleanQuickPostField(parsed.officialWebsite || "");
+  const officialNotification = parsedOfficialNotification && !isAggregatorPortalUrl(parsedOfficialNotification) ? parsedOfficialNotification : "";
+  const officialWebsite = parsedOfficialWebsite && !isAggregatorPortalUrl(parsedOfficialWebsite) ? parsedOfficialWebsite : "";
   const draft = enrichJobAutomation({
     ...fallback,
     ...parsed,
     title: safeTitle,
+    department: safeDepartment,
+    qualification: safeQualification,
+    importantDates: safeDates,
     shortInfo: safeShortInfo,
+    totalPosts: quickPostFieldLooksContaminated(parsed.totalPosts) ? "" : cleanQuickPostField(parsed.totalPosts),
     sourceLink: url,
-    detailLink: url,
-    officialWebsite: cleanQuickPostField(parsed.officialWebsite || ""),
-    pageContent: toText(parsed.pageContent || fallback.pageContent || pageText).slice(0, 9000),
-    postTarget: normalizeAutoJobCategory(parsed.postTarget || fallback.postTarget) || fallback.postTarget || "latestJob",
+    detailLink: officialNotification,
+    officialNotification,
+    officialWebsite,
+    officialLink: officialWebsite,
+    applyOnline: cleanQuickPostField(parsed.applyOnline || ""),
+    pageContent: safePageContent,
+    postTarget: inferredTarget,
     checkerStatus: "draft",
     reviewRequired: true,
     quickPostDraft: true,
@@ -3711,7 +3776,10 @@ const validateCrawlerDraftQuality = (draft = {}) => {
   const generated = buildCrawlerGeneratedJson(draft);
   const mode = String(draft.bilingualMode || generated.bilingualMode || "").toLowerCase();
   const checkedGenerated = applyBilingualModeToJson(generated, mode);
-  const missing = CRAWLER_REQUIRED_FIELDS.filter((field) => !isCrawlerFieldFilled(generated[field]));
+  // Manual drafts use type-aware validation: exams may have no vacancy count,
+  // and an official website URL is not available for every notice.
+  const requiredFields = draft.quickPostDraft ? ["title", "department"] : CRAWLER_REQUIRED_FIELDS;
+  const missing = requiredFields.filter((field) => !isCrawlerFieldFilled(generated[field]));
   const bilingualMissing = mode === "both"
     ? BILINGUAL_PUBLIC_FIELDS.filter((field) => checkedGenerated[field] !== undefined && checkedGenerated[field] !== "" && !hasBilingualPair(checkedGenerated[field]))
     : [];
