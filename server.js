@@ -173,8 +173,8 @@ const GITHUB_REPOSITORY = String(process.env.GITHUB_REPOSITORY || process.env.SE
 const GITHUB_DISPATCH_EVENT = String(process.env.SEO_GITHUB_DISPATCH_EVENT || "seo-posts-update").trim();
 const DAILY_CURRENT_AFFAIRS_AUTO_ENABLED = false;
 const DEFAULT_MEMBER_PASSWORD = "User@123";
-const CHECKER_INTERVAL_MS = Number(process.env.AUTO_JOB_CHECKER_INTERVAL_MS || 0);
-const CHECKER_CRON = String(process.env.AUTO_JOB_CHECKER_CRON || "").trim();
+const CHECKER_INTERVAL_MS = 0; // Automatic source discovery removed; manual intake only.
+const CHECKER_CRON = "";
 const BACKUP_INTERVAL_MS = Number(process.env.AUTO_BACKUP_INTERVAL_MS || 24 * 60 * 60 * 1000);
 const execFileAsync = promisify(execFile);
 let adminDb = null;
@@ -6088,14 +6088,20 @@ const saveQuickPostDraft = async (db, draft = {}) => {
 };
 
 const fetchQuickPostSourceText = async (url) => {
-  const page = await fetchText(url, 30000);
-  const isPdf = /\.pdf(?:$|[?#])/i.test(url) || /application\/pdf/i.test(page.contentType || "");
-  let sourceText = isPdf ? await fetchPdfText(url, 35000) : decodeHtml(page.text || "");
+  const isPdfUrl = /\.pdf(?:$|[?#])/i.test(url);
+  let sourceText = "";
+  if (isPdfUrl) {
+    sourceText = await fetchPdfText(url, 35000);
+  } else {
+    const page = await fetchText(url, 30000);
+    const isPdfResponse = /application\/pdf/i.test(page.contentType || "");
+    sourceText = isPdfResponse ? await fetchPdfText(url, 35000) : decodeHtml(page.text || "");
+  }
   sourceText = String(sourceText || "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
   if (sourceText.length < 120) {
-    throw new Error(isPdf
-      ? "PDF se text extract nahi hua. Text-selectable official PDF URL dein; blank draft save nahi kiya gaya."
-      : "Official page se readable text nahi mila (page JavaScript/login protected ho sakta hai). Notification PDF ka direct URL dein; blank draft save nahi kiya gaya.");
+    throw new Error(isPdfUrl
+      ? "PDF se readable text extract nahi hua. Text-selectable official PDF link dein; blank draft save nahi kiya gaya."
+      : "Official page se readable text nahi mila (page JavaScript/login protected ho sakta hai). Notification PDF ka direct link dein; blank draft save nahi kiya gaya.");
   }
   return sourceText.slice(0, 18000);
 };
