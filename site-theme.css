@@ -612,7 +612,7 @@ html.site-theme-premium body textarea{
 .theme-toggle{
   position:fixed;
   right:22px;
-  bottom:96px;
+  bottom:160px;
   width:54px;
   height:54px;
   border:0;
@@ -942,7 +942,7 @@ html.site-theme-premium body .whatsapp-btn,
 body.site-theme-premium .whatsapp-btn{
   position:fixed!important;
   right:28px!important;
-  bottom:28px!important;
+  bottom:24px!important;
   width:58px!important;
   height:58px!important;
   display:flex!important;
@@ -969,7 +969,7 @@ html.site-theme-premium body .age-float-btn,
 body.site-theme-premium .age-float-btn{
   position:fixed!important;
   right:30px!important;
-  bottom:102px!important;
+  bottom:94px!important;
   width:54px!important;
   height:54px!important;
   display:flex!important;
@@ -983,7 +983,7 @@ body.site-theme-premium .age-float-btn{
   font-size:23px!important;
   line-height:1!important;
   box-shadow:0 5px 18px rgba(0,0,0,.25)!important;
-  z-index:1200!important;
+  z-index:1201!important;
 }
 html.site-theme-premium body .age-float-btn:hover,
 body.site-theme-premium .age-float-btn:hover{
@@ -1093,7 +1093,7 @@ body.dark-mode .age-float-btn{
   html.site-theme-premium body .whatsapp-btn,
   body.site-theme-premium .whatsapp-btn{
     right:16px!important;
-    bottom:20px!important;
+    bottom:18px!important;
     width:52px!important;
     height:52px!important;
     font-size:27px!important;
@@ -1101,7 +1101,7 @@ body.dark-mode .age-float-btn{
   html.site-theme-premium body .age-float-btn,
   body.site-theme-premium .age-float-btn{
     right:17px!important;
-    bottom:84px!important;
+    bottom:82px!important;
     width:50px!important;
     height:50px!important;
     font-size:21px!important;
