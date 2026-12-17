@@ -101,6 +101,13 @@
   </style>
 <link rel="stylesheet" href="/site-theme.css">
 <link rel="canonical" href="https://emitrawala.online/admin-auto-checker.html">
+
+  <style id="manual-job-maker-cleanup">
+    .quick-tabs,#quickPaneBatch,#quickPaneSettings,.stats,
+    section.panel:has(#sourceList),section.panel:has(#scrapedSourceList),
+    section.panel:has(#logList) { display:none !important; }
+    #quickPaneSingle { display:block !important; }
+  </style>
 </head>
 <body>
   <div class="topbar"><div>Auto Job Checker</div><div id="liveTime">Loading...</div></div>
@@ -114,19 +121,19 @@
     <a href="/latest-jobs.html">Public Jobs Page</a>
     <button onclick="logoutUser()">Logout</button>
   </nav>
-  <button type="button" class="quick-post-fab" onclick="openQuickPostModal()">Quick Post</button>
+  <button type="button" class="quick-post-fab" onclick="openQuickPostModal()">Manual Job Maker</button>
   <div class="modal-backdrop" id="quickPostModal" role="dialog" aria-modal="true" aria-labelledby="quickPostTitle">
     <div class="quick-modal">
       <div class="quick-modal-head">
-        <h2 id="quickPostTitle">Quick Post</h2>
+        <h2 id="quickPostTitle">Manual Job Maker</h2>
         <button type="button" class="cancel" onclick="closeQuickPostModal()">Close</button>
       </div>
       <div class="quick-tabs">
-        <button type="button" class="quick-tab active" data-quick-tab="batch" onclick="setQuickPostTab('batch')">Batch Post</button>
-        <button type="button" class="quick-tab" data-quick-tab="single" onclick="setQuickPostTab('single')">Single Rewrite</button>
+        <button type="button" class="quick-tab" data-quick-tab="batch" onclick="setQuickPostTab('batch')">Batch Post</button>
+        <button type="button" class="quick-tab active" data-quick-tab="single" onclick="setQuickPostTab('single')">Manual Link / PDF</button>
         <button type="button" class="quick-tab" data-quick-tab="settings" onclick="setQuickPostTab('settings')">Settings</button>
       </div>
-      <div class="quick-pane active" id="quickPaneBatch">
+      <div class="quick-pane" id="quickPaneBatch">
         <div class="form-grid">
           <input class="wide" id="quickBatchUrl" type="url" placeholder="Category/List URL">
         </div>
@@ -137,14 +144,14 @@
         <div class="status" id="quickBatchStatus">List URL se links fetch karke drafts queue me bheje jayenge.</div>
         <div class="quick-list" id="quickLinkList"><div class="empty">Links yahan show honge.</div></div>
       </div>
-      <div class="quick-pane" id="quickPaneSingle">
+      <div class="quick-pane active" id="quickPaneSingle">
         <div class="form-grid">
-          <input class="wide" id="quickSingleUrl" type="url" placeholder="Source URL">
+          <input class="wide" id="quickSingleUrl" type="url" placeholder="Official recruitment page URL ya direct PDF link">
         </div>
         <div class="buttons">
-          <button type="button" class="publish" onclick="quickRewriteSingle()">Fetch & Rewrite</button>
+          <button type="button" class="publish" onclick="quickRewriteSingle()">Read Link / PDF & Create Draft</button>
         </div>
-        <div class="status" id="quickSingleStatus">Draft existing Auto Job Checker review list me save hoga.</div>
+        <div class="status" id="quickSingleStatus">Sirf official recruitment notification ya official PDF ka link dein. Expired/irrelevant posts ko publish na karein; draft pehle check karein.</div>
       </div>
       <div class="quick-pane" id="quickPaneSettings">
         <div class="health-grid" id="quickAiStatus"></div>
@@ -255,13 +262,13 @@
       </section>
 
       <section class="panel">
-        <h2>Crawler Logs</h2>
+        <h2>System Logs</h2>
         <div class="logs" id="logList"><div class="empty">Loading...</div></div>
       </section>
     </div>
 
     <section class="panel">
-      <h2>Crawler Drafts</h2>
+      <h2>Job Drafts & Review</h2>
       <div class="form-grid">
         <input id="draftTitle" placeholder="Title">
         <input id="draftDepartment" placeholder="Department">
