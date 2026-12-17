@@ -1061,8 +1061,22 @@
     const slugPreview=(title="",fallback="")=>String(title||fallback||"job-update").toLowerCase().replace(/['"]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,120)||`job-${Date.now()}`;
 
     window.previewDraft=()=>{
-      const data=draftForm();
-      if(!data.title){$("draftStatus").innerText="Preview ke liye pehle draft select ya title bharen.";return}
+      let data=draftForm();
+      // Bulk-list checkbox selection is also treated as a preview selection when exactly one draft is checked.
+      if(!data.title){
+        let previewId=activeDraftId;
+        const checkedIds=selectedDraftIds();
+        if(!previewId&&checkedIds.length===1)previewId=checkedIds[0];
+        const selectedData=previewId?draftsCache[previewId]:null;
+        if(selectedData){
+          fillDraftForm(previewId,selectedData);
+          data=draftForm();
+        }
+      }
+      if(!data.title){
+        $("draftStatus").innerText="Draft select hua hai, lekin title field khaali hai. Edit dabakar title check karein.";
+        return;
+      }
       const slug=data.slug||slugPreview(data.title,activeDraftId);
       const canonical=`https://emitrawala.online/post/${encodeURIComponent(slug)}/`;
       const lines=[
