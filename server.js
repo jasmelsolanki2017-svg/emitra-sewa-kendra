@@ -6131,6 +6131,61 @@ app.post("/api/quick-post/rewrite-single", async (req, res) => {
   }
 });
 
+
+const quickPostPdfUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 20 * 1024 * 1024, files: 1 }
+});
+
+app.post("/api/quick-post/rewrite-upload", (req, res) => {
+  quickPostPdfUpload.single("pdf")(req, res, async (uploadError) => {
+    if (uploadError) {
+      const message = uploadError instanceof multer.MulterError && uploadError.code === "LIMIT_FILE_SIZE"
+        ? "PDF maximum 20MB honi chahiye."
+        : "PDF upload nahi ho payi.";
+      return res.status(400).json({ ok: false, error: message });
+    }
+    try {
+      const { db } = await requireAdmin(req);
+      const file = req.file;
+      if (!file || (!/application\/pdf/i.test(file.mimetype || "") && !/\.pdf$/i.test(file.originalname || ""))) {
+        return res.status(400).json({ ok: false, error: "Sirf PDF file upload karein." });
+      }
+      if (!file.buffer || file.buffer.length < 8 || file.buffer.subarray(0, 5).toString("ascii") !== "%PDF-") {
+        return res.status(400).json({ ok: false, error: "Selected file valid PDF nahi lagti." });
+      }
+      if (!pdfParse) {
+        return res.status(503).json({ ok: false, error: "Server par PDF reader available nahi hai." });
+      }
+      const parsed = await pdfParse(file.buffer);
+      const sourceText = String(parsed?.text || "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+      if (sourceText.length < 120) {
+        return res.status(422).json({ ok: false, error: "PDF se readable text nahi mila. Text-selectable PDF upload karein." });
+      }
+      const fileName = path.basename(String(file.originalname || "uploaded-notification.pdf")).slice(0, 140);
+      const sourceLabel = "Uploaded PDF: " + fileName;
+      const draft = await rewriteQuickPostDraft({
+        url: sourceLabel,
+        pageText: sourceText.slice(0, 18000),
+        prompt: req.body?.prompt || ""
+      });
+      if (String(draft.jobDecision || "").toLowerCase() === "skip") {
+        await logAutoJob(db, { level: "info", sourceName: "Manual Job Maker", message: `Uploaded PDF not eligible: ${draft.title || fileName} — ${draft.decisionReason || "AI screening marked skip"}` });
+        return res.json({ ok: true, skipped: true, reason: "not_eligible", decisionReason: draft.decisionReason || "Yeh notice job post ke liye eligible nahi hai.", draft });
+      }
+      draft.sourceLink = "";
+      draft.detailLink = "";
+      draft.officialNotification = draft.officialNotification || "";
+      draft.sourceName = "Uploaded PDF";
+      const saved = await saveQuickPostDraft(db, draft);
+      await logAutoJob(db, { level: saved.skipped ? "info" : "success", sourceName: "Manual Job Maker", message: saved.skipped ? `Uploaded PDF duplicate skipped: ${fileName}` : `Uploaded PDF draft saved: ${draft.title}` });
+      return res.json({ ok: true, ...saved, draft });
+    } catch (err) {
+      return res.status(err.statusCode || 500).json({ ok: false, error: err.message || "PDF processing failed" });
+    }
+  });
+});
+
 const runQuickPostBatch = async ({ batchId, db, links = [], prompt = "", delaySeconds = 2 }) => {
   const batch = quickPostBatches.get(batchId);
   if (!batch) return;
