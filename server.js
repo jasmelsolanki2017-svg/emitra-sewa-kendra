@@ -6089,9 +6089,9 @@ const saveQuickPostDraft = async (db, draft = {}) => {
 
 const fetchQuickPostSourceText = async (url) => {
   const page = await fetchText(url, 30000);
-  const isPdf = /\\.pdf(?:$|[?#])/i.test(url) || /application\\/pdf/i.test(page.contentType || "");
+  const isPdf = /\.pdf(?:$|[?#])/i.test(url) || /application\/pdf/i.test(page.contentType || "");
   let sourceText = isPdf ? await fetchPdfText(url, 35000) : decodeHtml(page.text || "");
-  sourceText = String(sourceText || "").replace(/[ \\t]+/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();
+  sourceText = String(sourceText || "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
   if (sourceText.length < 120) {
     throw new Error(isPdf
       ? "PDF se text extract nahi hua. Text-selectable official PDF URL dein; blank draft save nahi kiya gaya."
