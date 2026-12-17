@@ -6119,6 +6119,10 @@ app.post("/api/quick-post/rewrite-single", async (req, res) => {
     }
     const sourceText = await fetchQuickPostSourceText(url);
     const draft = await rewriteQuickPostDraft({ url, pageText: sourceText, prompt: req.body?.prompt || "" });
+    if (String(draft.jobDecision || "").toLowerCase() === "skip") {
+      await logAutoJob(db, { level: "info", sourceName: "Manual Job Maker", message: `Not eligible: ${draft.title || url} — ${draft.decisionReason || "AI screening marked skip"}` });
+      return res.json({ ok: true, skipped: true, reason: "not_eligible", decisionReason: draft.decisionReason || "Yeh notice job post ke liye eligible nahi hai.", draft });
+    }
     const saved = await saveQuickPostDraft(db, draft);
     await logAutoJob(db, { level: saved.skipped ? "info" : "success", sourceName: "Quick Post", message: saved.skipped ? `Quick Post duplicate skipped: ${url}` : `Quick Post draft saved: ${draft.title}` });
     return res.json({ ok: true, ...saved, draft });
