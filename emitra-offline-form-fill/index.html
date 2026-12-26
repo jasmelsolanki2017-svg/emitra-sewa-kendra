@@ -421,6 +421,12 @@ const FORMS = {
     pdf: 'assets/marriage-certificate-rajasthan-2026.pdf',
     localKey: 'marriageFormFieldConfig',
     downloadName: 'rajasthan-marriage-certificate-form.pdf'
+  },
+  'marriage-rural': {
+    title: 'ग्रामीण विवाह पंजीयन फॉर्म (Rural Marriage Certificate)',
+    pdf: 'assets/Marriage-Certificate-rural.pdf',
+    localKey: 'ruralMarriageFormFieldConfig',
+    downloadName: 'rural-marriage-certificate-filled.pdf'
   }
 };
 let currentFormKey = 'caste';
@@ -1230,6 +1236,7 @@ const INCOME_FORM_SCHEMA = [
 
 ];
 
+FORM_SCHEMAS['marriage-rural'] = FORM_SCHEMAS.marriage;
 function getCurrentFormSchema(){
   const schema = structuredClone(currentFormKey === 'income-certificate' ? INCOME_FORM_SCHEMA : (FORM_SCHEMAS[currentFormKey] || (currentFormKey === 'caste-general' ? FORM_SCHEMAS.caste : []) || []));
   const customFields = Array.isArray(config?.customDataFields) ? config.customDataFields : [];
@@ -1647,7 +1654,7 @@ function setDerivedDataValue(data, id, value){
 }
 
 function syncMarriageAgeFromDob(data){
-  if(currentFormKey !== 'marriage') return;
+  if(currentFormKey !== 'marriage' && currentFormKey !== 'marriage-rural') return;
   const referenceDate = data.marriageDate || data.applicationDate || data.date;
   [
     ['groomDob','groomAgeY','groomAgeM','groomAgeD'],
@@ -1688,7 +1695,7 @@ function mirrorDerivedInput(data, id, value){
 }
 
 function syncMarriageWitnessDefaults(data){
-  if(currentFormKey !== 'marriage') return;
+  if(currentFormKey !== 'marriage' && currentFormKey !== 'marriage-rural') return;
   mirrorDerivedInput(data, 'groomSideWitnessName', data.groomWitnessName);
   mirrorDerivedInput(data, 'groomSideWitnessAddress', data.groomWitnessAddress);
   fillDerivedIfBlank(data, 'groomSideWitnessDistrict', data.groomDistrict);
@@ -1798,7 +1805,7 @@ function prepareConditionalData(data){
   if(currentFormKey === 'obc'){
     return {...data, rajasthanResidentText: data.rajasthanResident === 'yes' ? 'हाँ' : data.rajasthanResident === 'no' ? 'नहीं' : ''};
   }
-  if(currentFormKey === 'marriage'){
+  if(currentFormKey === 'marriage' || currentFormKey === 'marriage-rural'){
     const prepared = {...data};
     const groomName = String(prepared.groomName || '').trim();
     const brideName = String(prepared.brideName || '').trim();
