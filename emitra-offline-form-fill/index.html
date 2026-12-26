@@ -2226,6 +2226,15 @@ async function loadSelectedForm(){
   templateBytes = loadedTemplate.bytes;
   templateFallbackUsed = loadedTemplate.fallbackUsed;
   config = sanitizeConfigFields(structuredClone(loadedConfig));
+  // Rural Marriage Certificate: use 15 pt as the default maximum font size
+  // in both the editable preview and the generated/printed PDF.
+  if(requestedFormKey === 'marriage-rural'){
+    for(const targetConfig of [defaultConfig, config]){
+      if(Array.isArray(targetConfig?.fields)){
+        targetConfig.fields.forEach(field => { if(field.type !== 'check') field.fontSize = 15; });
+      }
+    }
+  }
   clearConfigHistory();
   buildDataForm();
   await renderPreview();
