@@ -1481,10 +1481,42 @@ function buildDataForm(){
 
 function resetFormData(useSample){
   const nextData = {};
+  // Rural marriage form ke liye poora dummy test record, taaki 10-page mapping
+  // ko naam, pata, dates, witnesses aur priest details ke saath preview kiya ja sake.
+  const ruralMarriageSample = {
+    groomName:'अमित कुमार', groomFather:'सुरेश चंद', groomGrandFather:'हरिराम',
+    groomDob:'12-03-1998', groomAgeY:'28', groomAgeM:'02', groomAgeD:'15',
+    groomCaste:'जाट', groomAddress:'मकान नं. 31, वार्ड 6, ग्राम रामपुरा',
+    groomDistrict:'हनुमानगढ़', groomState:'राजस्थान',
+    brideName:'कविता देवी', brideFather:'रमेश चंद', brideGrandFather:'भंवरलाल',
+    brideDob:'18-09-2000', brideAgeY:'25', brideAgeM:'08', brideAgeD:'17',
+    brideCaste:'जाट', brideAddress:'मकान नं. 18, वार्ड 5, ग्राम खरलियां',
+    brideDistrict:'हनुमानगढ़', brideState:'राजस्थान',
+    marriageDate:'05-06-2026', applicationDate:'06-06-2026',
+    marriagePlace:'सामुदायिक भवन, वार्ड 7, पीलीबंगा',
+    marriageDistrict:'हनुमानगढ़', marriageState:'राजस्थान',
+    currentAddress:'ग्राम रामपुरा, तहसील पीलीबंगा, जिला हनुमानगढ़',
+    previousUnmarriedDate:'04-06-2026',
+    religionRite:'हिन्दू धार्मिक विधि विधान', fee1:'50', fee4:'10',
+    receiptNo:'MRG20260045',
+    groomWitnessName:'राजेश कुमार', brideWitnessName:'मोहनलाल',
+    groomWitnessAddress:'ग्राम रामपुरा, हनुमानगढ़',
+    brideWitnessAddress:'ग्राम खरलियां, हनुमानगढ़',
+    groomSideWitnessName:'सुरेंद्र सिंह', groomSideWitnessFather:'ओमप्रकाश',
+    groomSideWitnessCaste:'जाट', groomSideWitnessAge:'45',
+    groomSideWitnessAddress:'वार्ड 4, पीलीबंगा', groomSideWitnessDistrict:'हनुमानगढ़',
+    groomSideWitnessState:'राजस्थान',
+    brideSideWitnessName:'महेंद्र कुमार', brideSideWitnessFather:'रामस्वरूप',
+    brideSideWitnessAddress:'ग्राम खरलियां, हनुमानगढ़',
+    brideSideWitnessDistrict:'हनुमानगढ़', brideSideWitnessState:'राजस्थान',
+    priestName:'पंडित दिनेश शर्मा', priestFather:'गोपाल शर्मा',
+    priestWard:'वार्ड 7', priestDistrict:'हनुमानगढ़', priestState:'राजस्थान'
+  };
   if(!useSample) clearedFieldIds = {};
   for (const group of getCurrentFormSchema()) {
     for (const [id,,type,def] of group.fields) {
-      nextData[id] = useSample ? (def || '') : '';
+      const sampleValue = currentFormKey === 'marriage-rural' ? ruralMarriageSample[id] : undefined;
+      nextData[id] = useSample ? (sampleValue ?? def ?? '') : ''; 
       if(!useSample) clearedFieldIds[id] = true;
       if(type.startsWith('select:') && !useSample){
         const firstOpt = type.substring(7).split(',')[0] || '';
