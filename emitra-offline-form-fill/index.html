@@ -2367,6 +2367,11 @@ function applyOverlayFit(div, field, canvas, pageSize, value){
 function positionDiv(div, field, canvas, pageSize){
   div.style.left=(field.xPct*canvas.width)+'px'; div.style.top=(field.yPct*canvas.height)+'px';
   div.style.width=(field.wPct*canvas.width)+'px'; div.style.height=(field.hPct*canvas.height)+'px';
+  if(currentFormKey === 'marriage-rural'){
+    div.style.textAlign='left'; div.style.justifyContent='flex-start'; div.style.paddingLeft='3px';
+  } else {
+    div.style.textAlign='center'; div.style.justifyContent='center'; div.style.paddingLeft='2px';
+  }
   applyOverlayFit(div, field, canvas, pageSize, div.textContent || '');
 }
 function refreshOverlayTexts(){
@@ -2524,7 +2529,9 @@ async function makePdf(){
     text = trimTextToWidth(text, size, w, widthOfMixedText);
     const textWidth = widthOfMixedText(text, size);
     const centerX = x + w / 2 - textWidth / 2;
-    const drawX = Math.max(x + 1, Math.min(x + Math.max(1, w - textWidth - 1), centerX));
+    const drawX = currentFormKey === 'marriage-rural'
+      ? x + 3
+      : Math.max(x + 1, Math.min(x + Math.max(1, w - textWidth - 1), centerX));
     const boxBottom = height - top - h;
     const baselineFont = /[^\x20-\x7E]/.test(text) ? font : latinFont;
     const y = getCenteredBaseline(boxBottom, h, size, baselineFont) + (Number(config.printYOffset) || 0);
