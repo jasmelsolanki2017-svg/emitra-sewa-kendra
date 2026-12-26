@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "description": "Single combined field config for Rajasthan caste and bonafide/mool niwas auto-fill forms.",
   "forms": {
     "caste-general": {
@@ -10021,7 +10021,8 @@
         }
       ],
       "pageCount": 10,
-      "description": "Field mapping calibrated against the supplied 10-page rural marriage certificate PDF."
+      "description": "Field mapping calibrated against the supplied 10-page rural marriage certificate PDF.",
+      "mappingVersion": 2
     }
   }
 }
