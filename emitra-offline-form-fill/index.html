@@ -2053,26 +2053,35 @@ async function loadCombinedConfigs(){
     const bundledRes = await fetch(COMBINED_CONFIG_URL, {cache:'default'});
     if(bundledRes.ok){
       const bundled = await bundledRes.json();
-      // The rural marriage mapping is maintained against its own 10-page PDF.
-      // Prefer a newer bundled mapping over stale Render/local copies while
-      // preserving any server-managed template storage metadata.
+      // Rural marriage uses the bundled 10-page PDF shipped with this site.
+      // A stale Render config may point this form at another form's uploaded PDF.
+      // Always pin the rural form to its own bundled template, while refreshing
+      // the field mapping only when the bundled mapping version is newer.
       const ruralKey = 'marriage-rural';
       const bundledRural = bundled.forms?.[ruralKey];
       const activeRural = allConfigs.forms?.[ruralKey] || {};
-      if(bundledRural && Number(bundledRural.mappingVersion || 0) > Number(activeRural.mappingVersion || 0)){
+      if(bundledRural){
         allConfigs.forms[ruralKey] = {
           ...activeRural,
-          fields: structuredClone(bundledRural.fields || []),
-          pageCount: bundledRural.pageCount || 10,
-          mappingVersion: bundledRural.mappingVersion,
+          template: bundledRural.template || 'assets/Marriage-Certificate-rural.pdf',
+          fields: Number(bundledRural.mappingVersion || 0) > Number(activeRural.mappingVersion || 0)
+            ? structuredClone(bundledRural.fields || [])
+            : (activeRural.fields || structuredClone(bundledRural.fields || [])),
+          pageCount: Number(bundledRural.mappingVersion || 0) > Number(activeRural.mappingVersion || 0)
+            ? (bundledRural.pageCount || 10)
+            : (activeRural.pageCount || bundledRural.pageCount || 10),
+          mappingVersion: Math.max(Number(activeRural.mappingVersion || 0), Number(bundledRural.mappingVersion || 0)),
           description: bundledRural.description || activeRural.description
         };
         serverConfigs.forms[ruralKey] = {
           ...(serverConfigs.forms?.[ruralKey] || {}),
-          fields: structuredClone(bundledRural.fields || []),
-          pageCount: bundledRural.pageCount || 10,
-          mappingVersion: bundledRural.mappingVersion,
-          description: bundledRural.description || activeRural.description
+          template: bundledRural.template || 'assets/Marriage-Certificate-rural.pdf',
+          fields: Number(bundledRural.mappingVersion || 0) > Number(serverConfigs.forms?.[ruralKey]?.mappingVersion || 0)
+            ? structuredClone(bundledRural.fields || [])
+            : (serverConfigs.forms?.[ruralKey]?.fields || structuredClone(bundledRural.fields || [])),
+          pageCount: serverConfigs.forms?.[ruralKey]?.pageCount || bundledRural.pageCount || 10,
+          mappingVersion: Math.max(Number(serverConfigs.forms?.[ruralKey]?.mappingVersion || 0), Number(bundledRural.mappingVersion || 0)),
+          description: bundledRural.description || serverConfigs.forms?.[ruralKey]?.description
         };
       }
       for(const [formKey, formConfig] of Object.entries(bundled.forms || {})){
