@@ -761,6 +761,23 @@ const FORM_SCHEMAS = {
       ['brideSideWitnessDistrict','उनका जिला','text',''],
       ['brideSideWitnessState','उनका राज्य','text','राजस्थान']
     ]},
+    {group:'अतिरिक्त ग्रामीण शपथ-पत्र विवरण', fields:[
+      ['applicantName','आवेदक पूरा नाम','text','अमित कुमार'],
+      ['applicantAddress','आवेदक पता','textarea','ग्राम रामपुरा, जिला हनुमानगढ़'],
+      ['priestCaste','पंडित जाति','text','ब्राह्मण'],
+      ['priestAddress','पंडित निवासी पता','textarea','वार्ड 7, पीलीबंगा'],
+      ['groomParentName','वर पक्ष माता/पिता नाम','text','सुरेश चंद'],
+      ['groomParentFather','वर पक्ष माता/पिता के पिता का नाम','text','हरिराम'],
+      ['groomParentCaste','वर पक्ष माता/पिता जाति','text','जाट'],
+      ['groomParentAddress','वर पक्ष माता/पिता पता','textarea','ग्राम रामपुरा'],
+      ['groomParentDistrict','वर पक्ष माता/पिता जिला','text','हनुमानगढ़'],
+      ['brideParentName','वधू पक्ष माता/पिता नाम','text','रमेश चंद'],
+      ['brideParentFather','वधू पक्ष माता/पिता के पिता का नाम','text','भंवरलाल'],
+      ['brideParentCaste','वधू पक्ष माता/पिता जाति','text','जाट'],
+      ['brideParentAddress','वधू पक्ष माता/पिता पता','textarea','ग्राम खरलियां'],
+      ['brideParentDistrict','वधू पक्ष माता/पिता जिला','text','हनुमानगढ़'],
+      ['brideSideWitnessCaste','वधू पक्ष गवाह जाति','text','जाट']
+    ]},
     {group:'पाठी / पंडित', fields:[
       ['priestName','पाठी/पंडित नाम','text',''],
       ['priestFather','पिता','text',''],
@@ -1510,7 +1527,14 @@ function resetFormData(useSample){
     brideSideWitnessAddress:'ग्राम खरलियां, हनुमानगढ़',
     brideSideWitnessDistrict:'हनुमानगढ़', brideSideWitnessState:'राजस्थान',
     priestName:'पंडित दिनेश शर्मा', priestFather:'गोपाल शर्मा',
-    priestWard:'वार्ड 7', priestDistrict:'हनुमानगढ़', priestState:'राजस्थान'
+    priestWard:'वार्ड 7', priestDistrict:'हनुमानगढ़', priestState:'राजस्थान',
+    applicantName:'अमित कुमार', applicantAddress:'ग्राम रामपुरा, जिला हनुमानगढ़',
+    priestCaste:'ब्राह्मण', priestAddress:'वार्ड 7, पीलीबंगा',
+    groomParentName:'सुरेश चंद', groomParentFather:'हरिराम', groomParentCaste:'जाट',
+    groomParentAddress:'ग्राम रामपुरा', groomParentDistrict:'हनुमानगढ़',
+    brideParentName:'रमेश चंद', brideParentFather:'भंवरलाल', brideParentCaste:'जाट',
+    brideParentAddress:'ग्राम खरलियां', brideParentDistrict:'हनुमानगढ़',
+    brideSideWitnessCaste:'जाट'
   };
   if(!useSample) clearedFieldIds = {};
   for (const group of getCurrentFormSchema()) {
