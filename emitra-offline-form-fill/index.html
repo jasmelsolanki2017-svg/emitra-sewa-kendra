@@ -514,7 +514,7 @@ function sanitizeConfigFields(cfg){
   return cfg;
 }
 
-const COMBINED_CONFIG_URL = 'assets/forms-fields-config.json';
+const COMBINED_CONFIG_URL = 'assets/forms-fields-config.json?v=20261226-rural-map2';
 const FONT_URL = 'https://cdn.jsdelivr.net/gh/googlefonts/noto-fonts@main/hinted/ttf/NotoSansDevanagari/NotoSansDevanagari-Regular.ttf';
 const MIN_FIT_FONT_SIZE = 7;
 const DEFAULT_ADMIN_SERVER_URL = 'https://emitra-sewa-kendra.onrender.com';
@@ -2053,6 +2053,28 @@ async function loadCombinedConfigs(){
     const bundledRes = await fetch(COMBINED_CONFIG_URL, {cache:'default'});
     if(bundledRes.ok){
       const bundled = await bundledRes.json();
+      // The rural marriage mapping is maintained against its own 10-page PDF.
+      // Prefer a newer bundled mapping over stale Render/local copies while
+      // preserving any server-managed template storage metadata.
+      const ruralKey = 'marriage-rural';
+      const bundledRural = bundled.forms?.[ruralKey];
+      const activeRural = allConfigs.forms?.[ruralKey] || {};
+      if(bundledRural && Number(bundledRural.mappingVersion || 0) > Number(activeRural.mappingVersion || 0)){
+        allConfigs.forms[ruralKey] = {
+          ...activeRural,
+          fields: structuredClone(bundledRural.fields || []),
+          pageCount: bundledRural.pageCount || 10,
+          mappingVersion: bundledRural.mappingVersion,
+          description: bundledRural.description || activeRural.description
+        };
+        serverConfigs.forms[ruralKey] = {
+          ...(serverConfigs.forms?.[ruralKey] || {}),
+          fields: structuredClone(bundledRural.fields || []),
+          pageCount: bundledRural.pageCount || 10,
+          mappingVersion: bundledRural.mappingVersion,
+          description: bundledRural.description || activeRural.description
+        };
+      }
       for(const [formKey, formConfig] of Object.entries(bundled.forms || {})){
         if(!allConfigs.forms[formKey]) allConfigs.forms[formKey] = structuredClone(formConfig);
         if(!serverConfigs.forms[formKey]) serverConfigs.forms[formKey] = structuredClone(formConfig);
