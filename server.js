@@ -7217,6 +7217,47 @@ const maybeRunDailyCurrentAffairsSchedule = async () => {
   }
 };
 
+// Independent DOCX Autofill endpoint. This path never uses the legacy PDF autofill renderer.
+const DOCX_AUTOFILL_SCRIPT = path.join(__dirname, "tools", "fill_docx.py");
+app.post("/api/docx-auto-fill/render", async (req, res) => {
+  try {
+    const values = req.body?.values;
+    if (!values || typeof values !== "object" || Array.isArray(values)) {
+      return res.status(400).json({ ok: false, error: "Form values required." });
+    }
+    const safeValues = {};
+    for (const [key, value] of Object.entries(values).slice(0, 150)) {
+      if (/^field_\\d{3}$/.test(key)) safeValues[key] = String(value ?? "").slice(0, 500);
+    }
+    const { spawn } = require("child_process");
+    const pythonBin = String(process.env.PYTHON_BIN || "python3").trim();
+    const worker = spawn(pythonBin, [DOCX_AUTOFILL_SCRIPT], { cwd: __dirname, env: process.env, windowsHide: true });
+    let output = "";
+    let workerError = "";
+    worker.stdout.setEncoding("utf8");
+    worker.stderr.setEncoding("utf8");
+    worker.stdout.on("data", chunk => { output += chunk; if (output.length > 28 * 1024 * 1024) worker.kill(); });
+    worker.stderr.on("data", chunk => { workerError += chunk.slice(0, 4000); });
+    const workerResult = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { worker.kill(); reject(new Error("DOCX बनाने में समय सीमा पार हो गई।")); }, 120000);
+      worker.on("error", error => { clearTimeout(timer); reject(error); });
+      worker.on("close", code => {
+        clearTimeout(timer);
+        if (code === 0) resolve(output);
+        else reject(new Error(workerError.slice(-1200) || "DOCX worker failed."));
+      });
+      worker.stdin.end(JSON.stringify({ values: safeValues }));
+    });
+    let result;
+    try { result = JSON.parse(workerResult); } catch (_error) { throw new Error("DOCX worker ने सही output नहीं दिया।"); }
+    if (result.error) throw new Error(result.error);
+    if (!result.docx) throw new Error("भरी हुई DOCX फाइल नहीं बनी।");
+    return res.json({ ok: true, docx: result.docx, pdf: result.pdf || null });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ ok: false, error: err.message || "DOCX could not be generated." });
+  }
+});
+
 app.use((err, _req, res, _next) => {
   if (err && (err.code === "LIMIT_FILE_SIZE" || err.message === "Only PDF files are allowed")) {
     return res.status(err.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({
