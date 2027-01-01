@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marriage Certificate Rural | Docs Form Fill</title>
+<style>
+:root{font-family:system-ui,"Noto Sans Devanagari",Arial,sans-serif;color:#172033;background:#f3f6fb}*{box-sizing:border-box}body{margin:0}.head{background:#102b52;color:white;padding:22px max(16px,calc((100% - 1100px)/2))}.head h1{font-size:23px;margin:0 0 5px}.head p{margin:0;color:#d9e5f5}.wrap{max-width:1100px;margin:22px auto;padding:0 15px}.note{background:#fff8e7;border:1px solid #efd58e;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:14px}.toolbar,.actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0}.toolbar input[type=search],.upload{background:white;border:1px solid #cbd5e1;border-radius:9px;padding:11px;min-width:220px;flex:1}.btn{border:0;border-radius:9px;padding:11px 15px;font-weight:650;cursor:pointer}.blue{background:#1265c7;color:white}.grey{background:#e7edf6;color:#17365e}.group{background:white;border:1px solid #dfe6ef;border-radius:12px;margin:12px 0;overflow:hidden}.group h2{font-size:16px;margin:0;padding:13px 15px;background:#eaf1fa;color:#18365d}.fields{padding:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}.field label{display:block;font-size:13px;font-weight:650;margin-bottom:5px}.field input{width:100%;font:inherit;padding:9px;border:1px solid #cbd5e1;border-radius:8px}.field small{display:block;color:#738095;font-size:11px;margin-top:3px}.actions{position:sticky;bottom:0;background:#ffffffed;border-top:1px solid #dce3ed;padding:12px;justify-content:center;z-index:4}.status{font-size:13px;color:#526078}.preview{display:none;background:white;border:1px solid #dce3ed;border-radius:12px;padding:15px;margin:18px 0}.preview.show{display:block}.preview-doc{max-height:75vh;overflow:auto;background:#e9edf3;padding:12px}.docx{margin:10px auto!important;box-shadow:0 2px 12px #0002}@media(max-width:760px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.fields{grid-template-columns:1fr}.head h1{font-size:20px}}@media print{body{background:white}.head,.note,.toolbar,.group,.actions,.preview h2,.preview>p{display:none!important}.wrap{margin:0;padding:0}.preview{display:block!important;border:0;padding:0;margin:0}.preview-doc{max-height:none;overflow:visible;padding:0;background:white}.docx-wrapper{background:white!important;padding:0!important}.docx{margin:0 auto!important;box-shadow:none!important}}
+</style></head><body>
+<header class="head"><h1>विवाह प्रमाण पत्र (ग्रामीण) — Docs Form Fill</h1><p>जानकारी भरें, भरा हुआ Word फॉर्म डाउनलोड करें या PDF में प्रिंट करें।</p></header>
+<main class="wrap">
+<div class="note"><b>पहला कदम:</b> नीचे तैयार DOCX Template चुनें। यह टूल पुराने PDF Autofill से अलग है। आपकी जानकारी इसी Word फॉर्म में भरी जाएगी। PDF के लिए Print में “Save as PDF” चुनें।</div>
+<div class="toolbar"><input class="upload" id="template" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><input type="search" id="search" placeholder="फील्ड खोजें…"><button class="btn grey" id="clear" type="button">सभी साफ करें</button></div>
+<div id="form"></div>
+<div class="actions"><button class="btn blue" id="make" type="button">फॉर्म तैयार करें</button><button class="btn grey" id="download" type="button" disabled>DOCX डाउनलोड</button><button class="btn grey" id="print" type="button" disabled>PDF / प्रिंट</button><span class="status" id="status">पहले Template चुनें।</span></div>
+<section class="preview" id="preview"><h2>तैयार फॉर्म का प्रीव्यू</h2><p>यहाँ भरा हुआ Word फॉर्म दिखाई देगा।</p><div class="preview-doc" id="previewDoc"></div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script><script src="https://unpkg.com/docx-preview@0.3.6/dist/docx-preview.js"></script>
+<script>
+const $=id=>document.getElementById(id);let zipBase=null,fields=[],outBlob=null;
+const clean=s=>String(s||'').replace(/\s+/g,' ').trim();
+function labelFor(before,id){
+ const s=clean(before).slice(-95);
+ if(/विवाह पंजीयन अधिकारी/.test(s))return 'पंजीयन अधिकारी का विवरण';
+ if(/फीस/.test(s))return 'फीस राशि';
+ if(/पृष्ठ सं/.test(s))return 'रजिस्टर पृष्ठ संख्या';
+ if(/क्रम सं/.test(s))return 'रजिस्टर क्रम संख्या';
+ if(/दिनांक/.test(s))return 'तारीख';
+ if(/जन्मतिथि|जन्म तिथी/.test(s))return 'जन्म तिथि';
+ if(/जाति/.test(s))return 'जाति';
+ if(/जिला/.test(s))return 'जिला';
+ if(/निवासी|पताः|पता/.test(s))return 'पूरा पता';
+ if(/पुत्री श्री|पुत्र\/पुत्री|पुत्र श्री/.test(s))return 'पिता का नाम';
+ if(/पूरा नाम|नामः/.test(s))return 'पूरा नाम';
+ if(/हस्ताक्षर/.test(s))return 'हस्ताक्षर / नाम';
+ if(/विवाह स्थल/.test(s))return 'विवाह स्थल';
+ if(/श्री|श्रीमति|सुश्री/.test(s))return 'नाम';
+ return 'अन्य विवरण';
+}
+function buildFields(xml){
+ const ids=[...new Set([...xml.matchAll(/\{\{(field_\d+)\}\}/g)].map(m=>m[1]))].sort((a,b)=>Number(a.split('_')[1])-Number(b.split('_')[1]));
+ const form=$('form');form.innerHTML='';fields=[];
+ const bySection=new Map();
+ for(const id of ids){const at=xml.indexOf('{{'+id+'}}');const before=xml.slice(Math.max(0,at-350),at).replace(/<[^>]*>/g,'');const section=Number(id.split('_')[1])<=18?'आवेदन पत्र':Number(id.split('_')[1])<=47?'विवाह पंजीयन प्रमाण पत्र':Number(id.split('_')[1])<=65?'पुरोहित का शपथ पत्र':Number(id.split('_')[1])<=91?'माता-पिता के शपथ पत्र':Number(id.split('_')[1])<=117?'वर-वधु के शपथ पत्र':'गवाहों के शपथ पत्र';const f={id,label:labelFor(before,id),section,hint:clean(before).slice(-70)};fields.push(f);if(!bySection.has(section))bySection.set(section,[]);bySection.get(section).push(f)}
+ for(const [name,list] of bySection){const sec=document.createElement('section');sec.className='group';const h=document.createElement('h2');h.textContent=name+' ('+list.length+')';sec.append(h);const grid=document.createElement('div');grid.className='fields';for(const f of list){const w=document.createElement('div');w.className='field';w.dataset.search=(f.label+' '+f.hint+' '+f.id).toLowerCase();const l=document.createElement('label');l.htmlFor=f.id;l.textContent=f.label+' — '+f.id.replace('field_','');const inp=document.createElement('input');inp.id=f.id;inp.type='text';inp.placeholder='यहाँ जानकारी लिखें';const sm=document.createElement('small');sm.textContent=f.hint;w.append(l,inp,sm);grid.append(w)}sec.append(grid);form.append(sec)}
+ $('status').textContent=fields.length+' फील्ड मिले। जानकारी भरें।';
+}
+$('template').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const z=await JSZip.loadAsync(await file.arrayBuffer());const doc=z.file('word/document.xml');if(!doc)throw Error('यह सही DOCX Template नहीं है।');const xml=await doc.async('string');if(!xml.includes('{{field_'))throw Error('इस DOCX में fillable placeholders नहीं मिले। तैयार Template चुनें।');zipBase=await file.arrayBuffer();buildFields(xml)}catch(err){zipBase=null;$('status').textContent=err.message}});
+$('search').addEventListener('input',()=>{const q=$('search').value.toLowerCase().trim();document.querySelectorAll('.field').forEach(x=>x.style.display=x.dataset.search.includes(q)?'':'none');document.querySelectorAll('.group').forEach(x=>x.style.display=[...x.querySelectorAll('.field')].some(y=>y.style.display!=='none')?'':'none')});
+$('clear').onclick=()=>{document.querySelectorAll('#form input').forEach(x=>x.value='');outBlob=null;$('download').disabled=true;$('print').disabled=true;$('status').textContent='सभी जानकारी साफ कर दी।'};
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;')}
+$('make').onclick=async()=>{if(!zipBase){$('status').textContent='पहले तैयार DOCX Template चुनें।';return}const b=$('make');b.disabled=true;$('status').textContent='फॉर्म तैयार हो रहा है…';try{const z=await JSZip.loadAsync(zipBase);const values={};fields.forEach(f=>values[f.id]=$(f.id)?.value||'');for(const name of Object.keys(z.files).filter(n=>n.startsWith('word/')&&n.endsWith('.xml'))){let x=await z.file(name).async('string');for(const [k,v] of Object.entries(values))x=x.split('{{'+k+'}}').join(esc(v));z.file(name,x)}outBlob=await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});$('download').disabled=false;$('print').disabled=false;$('preview').classList.add('show');$('previewDoc').innerHTML='';await window.docx.renderAsync(await outBlob.arrayBuffer(),$('previewDoc'),$('previewDoc'),{className:'docx',inWrapper:true,breakPages:true});$('status').textContent='फॉर्म तैयार है। DOCX डाउनलोड या PDF / प्रिंट करें।';$('preview').scrollIntoView({behavior:'smooth'})}catch(err){$('status').textContent='फॉर्म तैयार नहीं हुआ: '+err.message}finally{b.disabled=false}};
+$('download').onclick=()=>{if(!outBlob)return;const u=URL.createObjectURL(outBlob),a=document.createElement('a');a.href=u;a.download='Marriage_Certificate_Rural_Filled.docx';a.click();setTimeout(()=>URL.revokeObjectURL(u),3000)};
+$('print').onclick=()=>window.print();
+</script></body></html>
