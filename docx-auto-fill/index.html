@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DOCX Auto Fill | E-Mitra Wala</title>
+<meta name="description" content="ग्रामीण विवाह पंजीयन फॉर्म ऑनलाइन भरें और PDF डाउनलोड या प्रिंट करें।">
+<link rel="canonical" href="https://emitrawala.online/docx-auto-fill/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f7fc;color:#172033;font-family:Poppins,'Noto Sans Devanagari',sans-serif}
+header{background:linear-gradient(120deg,#062b59,#0872bd);color:#fff;padding:22px max(18px,calc((100% - 1180px)/2));border-bottom:5px solid #ff8a00}
+header a{color:#fff;text-decoration:none;font-weight:700}main{max-width:1180px;margin:22px auto;padding:0 14px}
+.intro{background:#fff;border-radius:12px;padding:20px 22px;box-shadow:0 4px 18px #102a4a12;margin-bottom:16px}
+h1{font-size:clamp(23px,4vw,32px);margin:0 0 8px;color:#075ca1}p{line-height:1.7;margin:6px 0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.actions a{background:#075ca1;color:white;padding:10px 15px;border-radius:8px;text-decoration:none;font-weight:600}.actions a.secondary{background:#e8f1fa;color:#075ca1}
+.note{font-size:13px;color:#53657b}.frame-wrap{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 18px #102a4a12}
+iframe{display:block;width:100%;height:calc(100vh - 235px);min-height:760px;border:0}
+@media(max-width:600px){header{padding:16px}main{margin:12px auto}iframe{height:calc(100vh - 280px);min-height:850px}}
+</style>
+</head>
+<body>
+<header><a href="/">E-MITRA WALA</a>　/　DOCX Auto Fill</header>
+<main>
+<section class="intro">
+<h1>ग्रामीण विवाह पंजीयन फॉर्म – Auto Fill</h1>
+<p>इस अलग पेज पर ग्रामीण विवाह पंजीयन फॉर्म भरें। जानकारी भरने के बाद फॉर्म के अंदर उपलब्ध <b>PDF Download</b> या <b>Print</b> विकल्प इस्तेमाल करें।</p>
+<div class="actions">
+<a href="../emitra-offline-form-fill/assets/Marriage-Certificate-rural.pdf" target="_blank" rel="noopener">खाली फॉर्म PDF देखें</a>
+<a class="secondary" href="../OFFLINEFORM.HTML">सभी Offline Forms</a>
+</div>
+<p class="note">यह पेज पुराने PDF Autofill कोड में कोई बदलाव किए बिना अलग प्रवेश-पेज के रूप में बनाया गया है। मौजूदा ग्रामीण विवाह फॉर्म की जाँची हुई 10-पेज PDF mapping इस्तेमाल होती है।</p>
+</section>
+<div class="frame-wrap"><iframe id="formFrame" title="ग्रामीण विवाह फॉर्म Auto Fill" src="../emitra-offline-form-fill/index.html"></iframe></div>
+</main>
+<script>
+(function(){
+ const frame=document.getElementById('formFrame');
+ let attempts=0;
+ function chooseRuralForm(){
+   attempts++;
+   try{
+     const doc=frame.contentDocument;
+     const select=doc&&doc.getElementById('formSelect');
+     if(select&&Array.from(select.options).some(o=>o.value==='marriage-rural')){
+       select.value='marriage-rural';
+       select.dispatchEvent(new Event('change',{bubbles:true}));
+       return;
+     }
+   }catch(e){}
+   if(attempts<40)setTimeout(chooseRuralForm,350);
+ }
+ frame.addEventListener('load',function(){attempts=0;chooseRuralForm()});
+})();
+</script>
+</body>
+</html>
