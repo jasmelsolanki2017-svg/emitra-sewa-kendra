@@ -20,20 +20,26 @@ let original=null,filled=null,timer=null;
 $('form').innerHTML=groups.map(([title,items])=>'<section class="group"><h3>'+title+'</h3><div class="fields">'+items.map(([id,label,kind,opts])=>'<div class="field '+(kind==='full'?'full':'')+'"><label for="'+id+'">'+label+'</label>'+(kind==='select'?'<select id="'+id+'"><option value="">चुनें</option>'+opts.map(x=>'<option>'+x+'</option>').join('')+'</select>':'<input id="'+id+'" type="'+(kind==='date'?'date':'text')+'" placeholder="यहाँ लिखें">')+'</div>').join('')+'</div></section>').join('')+'<section class="group"><h3>हस्ताक्षर</h3><div class="fields">'+signatures.map(x=>'<div class="field full"><label>'+x+'</label><small>मूल फॉर्म डाउनलोड / प्रिंट करने के बाद हस्ताक्षर करें।</small></div>').join('')+'</div></section>';
 function val(id){let v=$(id)?.value?.trim()||'';return dateFields.has(id)&&v?v.split('-').reverse().join('/'):v}
 function put(doc,node,value){const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';let p=node.getElementsByTagNameNS(ns,'p')[0];if(!p){p=doc.createElementNS(ns,'w:p');node.appendChild(p)}let runs=Array.from(p.getElementsByTagNameNS(ns,'r')),r=runs[0];if(!r){r=doc.createElementNS(ns,'w:r');p.appendChild(r)}let rp=r.getElementsByTagNameNS(ns,'rPr')[0];runs.slice(1).forEach(x=>x.parentNode.removeChild(x));Array.from(r.childNodes).forEach(x=>{if(x!==rp)r.removeChild(x)});let t=doc.createElementNS(ns,'w:t');t.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');t.textContent=value||'';r.appendChild(t)}
-async function makeBlob(){const z=await JSZip.loadAsync(original),x=await z.file('word/document.xml').async('string'),d=new DOMParser().parseFromString(x,'application/xml'),ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main',tb=Array.from(d.getElementsByTagNameNS(ns,'tbl')),body=d.getElementsByTagNameNS(ns,'body')[0],ps=Array.from(body.children).filter(n=>n.localName==='p');
-const cell=(ti,ci,id)=>{const c=tb[ti]?.getElementsByTagNameNS(ns,'tr')[0]?.getElementsByTagNameNS(ns,'tc')[ci];if(c)put(d,c,val(id))};
-[[1,2,'current_address'],[2,2,'permanent_address'],[3,2,'village_city'],[3,4,'tehsil'],[3,6,'district'],[4,2,'date_of_birth'],[4,4,'birth_place'],[4,6,'age'],[6,2,'applicant_religion'],[6,6,'applicant_subcaste'],[7,2,'father_religion'],[7,4,'father_caste'],[7,6,'father_subcaste'],[8,2,'education_caste_entry'],[10,2,'mobile'],[11,2,'application_date'],[12,1,'application_place'],[14,1,'applicant_name'],[15,1,'father_name'],[15,3,'current_address'],[16,1,'applicant_subcaste'],[17,1,'ration_card_number'],[17,3,'ration_card_date'],[19,1,'certifier_name'],[19,3,'certifier_father_name'],[20,1,'certifier_residence'],[21,1,'certifier_department'],[21,3,'certifier_designation'],[22,1,'witness1_name'],[22,3,'witness1_father_name'],[23,1,'witness1_residence'],[24,1,'witness1_caste'],[25,0,'witness1_date'],[26,1,'witness2_name'],[26,3,'witness2_father_name'],[27,1,'witness2_residence'],[31,1,'witness2_caste'],[32,0,'witness2_date'],[34,1,'affiant_name'],[34,3,'affiant_father_name'],[35,1,'affiant_residence'],[36,1,'affidavit_village'],[36,3,'affidavit_tehsil'],[36,5,'affidavit_district'],[37,1,'affidavit_caste_name']].forEach(a=>cell(...a));
-const mark=(ti,ci,id,label)=>cell(ti,ci,id);[[5,3,'gender'],[5,5,'gender'],[5,8,'marital_status'],[5,10,'marital_status'],[9,3,'rajasthan_native'],[9,5,'rajasthan_native']].forEach(([t,c,id])=>{const c0=tb[t]?.getElementsByTagNameNS(ns,'tr')[0]?.getElementsByTagNameNS(ns,'tc')[c];if(c0){const old=c0.textContent.trim();put(d,c0,(old===val(id)?'✓ ':'')+old)}});
-if(ps[23])put(d,ps[23],'हस्ताक्षर पटवारी (हलका नं. '+(val('patwari_number')||'.............')+')');
-if(ps[58]&&val('community_membership'))put(d,ps[58],val('community_membership')+' '+ps[58].textContent);
-if(ps[56]&&val('affidavit_caste_name'))put(d,ps[56],ps[56].textContent+' '+val('affidavit_caste_name'));
-if(ps[63]){let q=ps[63].textContent;q=q.replace(/क्रमांक[.\s]*/, 'क्रमांक '+(val('previous_certificate_number')||'................................')+' ').replace(/दिनांक[.\s]*/, 'दिनांक '+(val('previous_certificate_date')||'................................')+' ');put(d,ps[63],q)}
-if(ps[59]&&val('evidence_ready'))put(d,ps[59],ps[59].textContent+'  '+(val('evidence_ready')==='हाँ'?'✓':'□'));
-if(ps[60]&&val('migration_status'))put(d,ps[60],ps[60].textContent+'  '+(val('migration_status')==='हाँ'?'✓':'□'));
-if(ps[68]&&val('recommending_person_date'))put(d,ps[68],ps[68].textContent.replace(/दिनांक\s*:.*/, 'दिनांक : '+val('recommending_person_date')));
-if(ps[61]&&val('prior_certificate_status'))put(d,ps[61],ps[61].textContent+' ✓ '+val('prior_certificate_status'));
-if(ps[62]&&val('duplicate_amended_request'))put(d,ps[62],ps[62].textContent+' ✓ '+val('duplicate_amended_request'));
-z.file('word/document.xml',new XMLSerializer().serializeToString(d));return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
+async function makeBlob(){
+ const z=await JSZip.loadAsync(original);
+ const x=await z.file('word/document.xml').async('string');
+ const d=new DOMParser().parseFromString(x,'application/xml');
+ const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const textNodes=Array.from(d.getElementsByTagNameNS(ns,'t'));
+ const values=Object.fromEntries(fields.map(([id])=>[id,val(id)]));
+ let replaced=0;
+ textNodes.forEach(node=>{
+   const before=node.textContent||'';
+   const after=before.replace(/\\{\\{([a-zA-Z0-9_]+)\\}\\}/g,(tag,id)=>{
+     replaced++;
+     return values[id]??'';
+   });
+   if(after!==before)node.textContent=after;
+ });
+ if(replaced===0)throw Error('DOCX में mapping tags नहीं मिले। GitHub पर mapped DOCX अपलोड करें।');
+ z.file('word/document.xml',new XMLSerializer().serializeToString(d));
+ return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
 async function refresh(){if(!original)return;try{filled=await makeBlob();$('preview').innerHTML='';await docx.renderAsync(await filled.arrayBuffer(),$('preview'),null,{className:'docx',inWrapper:true,breakPages:true});$('download').disabled=false;$('print').disabled=false;$('status').textContent='मूल DOCX में जानकारी भर दी गई है। Preview तैयार है।'}catch(e){$('status').textContent='Preview में त्रुटि: '+e.message}}
 function schedule(){clearTimeout(timer);timer=setTimeout(refresh,500)}$('form').addEventListener('input',schedule);$('make').onclick=refresh;
 $('download').onclick=()=>{if(!filled)return;const a=document.createElement('a'),u=URL.createObjectURL(filled);a.href=u;a.download='SC_ST_Caste_Certificate_Filled.docx';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
