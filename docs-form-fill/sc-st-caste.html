@@ -29,6 +29,7 @@ const linkedFields={
 'p1_f09':['p5_f06']
 };
 const autoValues={};
+const linkedTargetFields=new Set(Object.values(linkedFields).flat());
 function syncLinked(sourceId){
  const source=$(sourceId);if(!source)return;
  (linkedFields[sourceId]||[]).forEach(targetId=>{
@@ -40,7 +41,7 @@ function syncLinked(sourceId){
  });
 }
 function syncAllLinked(){Object.keys(linkedFields).forEach(syncLinked);}
-$('form').innerHTML=groups.map(([title,items])=>'<section class="group"><h3>'+title+'</h3><div class="fields">'+items.map(([id,label,kind,opts])=>'<div class="field '+(kind==='full'?'full':'')+'"><label for="'+id+'">'+label+'</label>'+(tickFields.has(id)?'<label style="display:flex;align-items:center;gap:7px;font-size:13px"><input id="'+id+'" type="checkbox" style="width:18px;height:18px;accent-color:#0057a8"> ✓</label>':(kind==='select'?'<select id="'+id+'"><option value="">चुनें</option>'+opts.map(x=>'<option>'+x+'</option>').join('')+'</select>':'<input id="'+id+'" type="'+(kind==='date'?'date':'text')+'" placeholder="यहाँ लिखें">'))+'</div>').join('')+'</div></section>').join('')+'<section class="group"><h3>हस्ताक्षर</h3><div class="fields">'+signatures.map(x=>'<div class="field full"><label>'+x+'</label><small>मूल फॉर्म डाउनलोड / प्रिंट करने के बाद हस्ताक्षर करें।</small></div>').join('')+'</div></section>';
+$('form').innerHTML=groups.map(([title,items])=>'<section class="group"><h3>'+title+'</h3><div class="fields">'+items.filter(([id])=>!linkedTargetFields.has(id)).map(([id,label,kind,opts])=>'<div class="field '+(kind==='full'?'full':'')+'"><label for="'+id+'">'+label+'</label>'+(tickFields.has(id)?'<label style="display:flex;align-items:center;gap:7px;font-size:13px"><input id="'+id+'" type="checkbox" style="width:18px;height:18px;accent-color:#0057a8"> ✓</label>':(kind==='select'?'<select id="'+id+'"><option value="">चुनें</option>'+opts.map(x=>'<option>'+x+'</option>').join('')+'</select>':'<input id="'+id+'" type="'+(kind==='date'?'date':'text')+'" placeholder="यहाँ लिखें">'))+'</div>').join('')+'</div></section>').join('')+'<section class="group"><h3>हस्ताक्षर</h3><div class="fields">'+signatures.map(x=>'<div class="field full"><label>'+x+'</label><small>मूल फॉर्म डाउनलोड / प्रिंट करने के बाद हस्ताक्षर करें।</small></div>').join('')+'</div></section>';
 function val(id){if(tickFields.has(id))return $(id)?.checked?'✓':'';let v=$(id)?.value?.trim()||'';return dateFields.has(id)&&v?v.split('-').reverse().join('/'):v}
 tickGroups.forEach(group=>group.forEach(id=>$(id)?.addEventListener('change',()=>{if($(id).checked)group.filter(x=>x!==id).forEach(x=>$(x).checked=false);schedule()})));
 function put(doc,node,value){const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';let p=node.getElementsByTagNameNS(ns,'p')[0];if(!p){p=doc.createElementNS(ns,'w:p');node.appendChild(p)}let runs=Array.from(p.getElementsByTagNameNS(ns,'r')),r=runs[0];if(!r){r=doc.createElementNS(ns,'w:r');p.appendChild(r)}let rp=r.getElementsByTagNameNS(ns,'rPr')[0];runs.slice(1).forEach(x=>x.parentNode.removeChild(x));Array.from(r.childNodes).forEach(x=>{if(x!==rp)r.removeChild(x)});let t=doc.createElementNS(ns,'w:t');t.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');t.textContent=value||'';r.appendChild(t)}
