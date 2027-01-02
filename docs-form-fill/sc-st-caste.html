@@ -30,7 +30,7 @@ async function makeBlob(){
  let replaced=0;
  textNodes.forEach(node=>{
    const before=node.textContent||'';
-   const after=before.replace(/\\{\\{([a-zA-Z0-9_]+)\\}\\}/g,(tag,id)=>{
+   const after=before.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g,(tag,id)=>{
      replaced++;
      return values[id]??'';
    });
