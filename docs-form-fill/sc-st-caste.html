@@ -34,7 +34,19 @@ async function makeBlob(){
      replaced++;
      return values[id]??'';
    });
-   if(after!==before)node.textContent=after;
+   if(after!==before){
+     node.textContent=after;
+     const run=node.parentNode;
+     if(run&&run.localName==='r'){
+       let rPr=run.getElementsByTagNameNS(ns,'rPr')[0];
+       if(!rPr){rPr=d.createElementNS(ns,'w:rPr');run.insertBefore(rPr,run.firstChild);}
+       for(const tag of ['sz','szCs']){
+         let size=Array.from(rPr.getElementsByTagNameNS(ns,tag))[0];
+         if(!size){size=d.createElementNS(ns,'w:'+tag);rPr.appendChild(size);}
+         size.setAttributeNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main','w:val','22');
+       }
+     }
+   }
  });
  if(replaced===0)throw Error('DOCX में mapping tags नहीं मिले। GitHub पर mapped DOCX अपलोड करें।');
  z.file('word/document.xml',new XMLSerializer().serializeToString(d));
