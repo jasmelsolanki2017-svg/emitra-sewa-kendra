@@ -2303,6 +2303,7 @@ async function renderPreviewOnce(){
       const page = await pdf.getPage(p);
       const viewport1 = page.getViewport({scale:1});
       nextPageSizes[p] = {w: viewport1.width, h: viewport1.height};
+      pdfPageSizes=nextPageSizes;
       const scale = getPreviewScale(shell, viewport1);
       const viewport = page.getViewport({scale});
       const wrap=document.createElement('div'); wrap.className='pageWrap'; wrap.dataset.page=p;
