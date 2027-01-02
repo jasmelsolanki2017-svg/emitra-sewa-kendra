@@ -1437,10 +1437,9 @@ function buildDataForm(){
         if(id === 'dob') syncAgeFromDob(sharedFormData);
         if(id === 'incomeDob') syncIncomeAgeFromDob();
         refreshOverlayTexts();
-        renderPreview();
       });
-      input.addEventListener('change', ()=>{ if(/^incomeFamily[1-6]AnnualIncome$/.test(id)) input.value = input.value.replace(/[^0-9]/g, ''); else applyAutoHindiToInput(input); hideHindiSuggestions(input); normalizeDateInputIfNeeded(input, id); setSharedValue(id, input.value); if(id === 'dob') syncAgeFromDob(sharedFormData); if(id === 'incomeDob') syncIncomeAgeFromDob(); refreshOverlayTexts(); renderPreview(); });
-      input.addEventListener('blur', ()=>{ if(/^incomeFamily[1-6]AnnualIncome$/.test(id)) input.value = input.value.replace(/[^0-9]/g, ''); else applyAutoHindiToInput(input); hideHindiSuggestions(input); normalizeDateInputIfNeeded(input, id); setSharedValue(id, input.value); if(id === 'dob') syncAgeFromDob(sharedFormData); if(id === 'incomeDob') syncIncomeAgeFromDob(); refreshOverlayTexts(); renderPreview(); });
+      input.addEventListener('change', ()=>{ if(/^incomeFamily[1-6]AnnualIncome$/.test(id)) input.value = input.value.replace(/[^0-9]/g, ''); else applyAutoHindiToInput(input); hideHindiSuggestions(input); normalizeDateInputIfNeeded(input, id); setSharedValue(id, input.value); if(id === 'dob') syncAgeFromDob(sharedFormData); if(id === 'incomeDob') syncIncomeAgeFromDob(); refreshOverlayTexts(); });
+      input.addEventListener('blur', ()=>{ if(/^incomeFamily[1-6]AnnualIncome$/.test(id)) input.value = input.value.replace(/[^0-9]/g, ''); else applyAutoHindiToInput(input); hideHindiSuggestions(input); normalizeDateInputIfNeeded(input, id); setSharedValue(id, input.value); if(id === 'dob') syncAgeFromDob(sharedFormData); if(id === 'incomeDob') syncIncomeAgeFromDob(); refreshOverlayTexts(); });
       if(dateField){
         input.placeholder = 'DD-MM-YYYY';
         const dateRow = document.createElement('div');
@@ -2263,26 +2262,7 @@ async function init(){
   }
 }
 
-let previewRenderLoopActive = false;
-let previewRenderQueued = false;
-
 async function renderPreview(){
-  if(previewRenderLoopActive){
-    previewRenderQueued = true;
-    return;
-  }
-  previewRenderLoopActive = true;
-  try{
-    do{
-      previewRenderQueued = false;
-      await renderPreviewOnce();
-    }while(previewRenderQueued);
-  }finally{
-    previewRenderLoopActive = false;
-  }
-}
-
-async function renderPreviewOnce(){
   if(!templateBytes || !config) return;
   const renderId = ++activePreviewRenderId;
   if(shouldLazyMobilePreview()){
@@ -2291,36 +2271,38 @@ async function renderPreviewOnce(){
     return;
   }
   const shell=$('previewShell');
-  const staging=document.createElement('div');
-  staging.style.width='100%';
   setPreviewBusy(true);
+  shell.innerHTML='<div class="panel small">PDF preview load ho raha hai...</div>';
+  shell.scrollTop = 0;
+  shell.scrollLeft = 0;
   await nextFrame();
   try{
+    if(renderId !== activePreviewRenderId) return;
     const pdf = await pdfjsLib.getDocument({data: templateBytes.slice(0)}).promise;
     if(renderId !== activePreviewRenderId) return;
-    const nextPageSizes=[];
+    shell.innerHTML='';
+    pdfPageSizes=[];
     for(let p=1; p<=pdf.numPages; p++){
+      if(renderId !== activePreviewRenderId) return;
       const page = await pdf.getPage(p);
       const viewport1 = page.getViewport({scale:1});
-      nextPageSizes[p] = {w: viewport1.width, h: viewport1.height};
-      pdfPageSizes=nextPageSizes;
+      pdfPageSizes[p] = {w: viewport1.width, h: viewport1.height};
       const scale = getPreviewScale(shell, viewport1);
       const viewport = page.getViewport({scale});
       const wrap=document.createElement('div'); wrap.className='pageWrap'; wrap.dataset.page=p;
       const canvas=document.createElement('canvas'); canvas.width=viewport.width; canvas.height=viewport.height;
-      wrap.appendChild(canvas); staging.appendChild(wrap);
+      wrap.appendChild(canvas); shell.appendChild(wrap);
       await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+      if(renderId !== activePreviewRenderId) return;
       addFieldsForPage(wrap, p);
       addWatermarkForPage(wrap);
       await nextFrame();
     }
-    if(renderId !== activePreviewRenderId) return;
-    pdfPageSizes=nextPageSizes;
-    shell.replaceChildren(...Array.from(staging.childNodes));
     document.body.classList.toggle('editOn', $('editMode').checked);
   }catch(error){
     if(renderId === activePreviewRenderId){
       console.error(error);
+      shell.innerHTML='<div class="panel small bad">PDF preview load nahi hua. Page refresh karke dobara try karein.</div>';
       setStatus('Preview error: ' + error.message, 'bad');
     }
   }finally{
