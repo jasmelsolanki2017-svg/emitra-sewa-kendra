@@ -280,13 +280,17 @@
 
         if(handle) return startResize(event, side, handle);
 
+        const element=event.currentTarget;
+
         select(side); const card=cards[side], rect=paper.getBoundingClientRect();
 
         const start={x:event.clientX,y:event.clientY,position:{...card.position}};
 
-        event.currentTarget.setPointerCapture(event.pointerId);
+        element.setPointerCapture(event.pointerId);
 
-        event.currentTarget.onpointermove = move => {
+        const finish=()=>{element.onpointermove=null;element.onpointerup=null;element.onpointercancel=null;};
+
+        element.onpointermove = move => {
 
           if(!(move.buttons & 1)) return finish();
 
@@ -298,9 +302,7 @@
 
         };
 
-        const finish=()=>{event.currentTarget.onpointermove=null;event.currentTarget.onpointerup=null;event.currentTarget.onpointercancel=null;};
-
-        event.currentTarget.onpointerup=finish; event.currentTarget.onpointercancel=finish;
+        element.onpointerup=finish; element.onpointercancel=finish;
 
       }
 
@@ -308,21 +310,25 @@
 
         event.preventDefault(); event.stopPropagation(); select(side);
 
+        const element=event.currentTarget;
+
         const card=cards[side], rect=paper.getBoundingClientRect(), start={x:event.clientX,y:event.clientY,position:{...card.position}};
 
         const west=handle.classList.contains("nw") || handle.classList.contains("sw");
 
         const north=handle.classList.contains("nw") || handle.classList.contains("ne");
 
-        event.currentTarget.setPointerCapture(event.pointerId);
+        element.setPointerCapture(event.pointerId);
 
-        event.currentTarget.onpointermove = move => {
+        const finish=()=>{element.onpointermove=null;element.onpointerup=null;element.onpointercancel=null;};
+
+        element.onpointermove = move => {
 
           if(!(move.buttons & 1)) return finish();
 
           const horizontal=(move.clientX-start.x)/rect.width;
 
-          const vertical=(move.clientY-start.y)/rect.width;
+          const vertical=(move.clientY-start.y)/rect.height*pageRatio;
 
           const signed=west ? -horizontal : horizontal;
 
@@ -344,9 +350,7 @@
 
         };
 
-        const finish=()=>{event.currentTarget.onpointermove=null;event.currentTarget.onpointerup=null;event.currentTarget.onpointercancel=null;};
-
-        event.currentTarget.onpointerup=finish; event.currentTarget.onpointercancel=finish;
+        element.onpointerup=finish; element.onpointercancel=finish;
 
       }
 
