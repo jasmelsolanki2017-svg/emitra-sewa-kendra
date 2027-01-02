@@ -266,7 +266,7 @@
 
             paper.appendChild(el);
 
-            const card=cards[id]={el,img:el.querySelector("img"),source,original,face:side,ratio:cardRatio,position:{x:0,y:0,w:.39,rotation:0},revision:"r"+Date.now()+Math.random()};
+            const card=cards[id]={el,img:el.querySelector("img"),source,original:source,face:side,ratio:cardRatio,position:{x:0,y:0,w:.39,rotation:0},revision:"r"+Date.now()+Math.random()};
 
             card.img.onload=()=>{const detectedRatio=card.img.naturalWidth/card.img.naturalHeight;if(Number.isFinite(detectedRatio)) card.ratio=Math.max(.55,Math.min(3.2,detectedRatio));place(card);}; card.img.src=source; el.addEventListener("pointerdown", event=>startDrag(event,id));
 
